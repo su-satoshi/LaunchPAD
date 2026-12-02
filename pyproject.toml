@@ -25,6 +25,7 @@ dependencies = [
   "google-auth-oauthlib==1.5.0",
   "python-multipart>=0.0.20",
   "tzdata",
+  "segno==1.6.6",
 ]
 
 [project.optional-dependencies]

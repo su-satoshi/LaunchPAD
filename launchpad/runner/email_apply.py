@@ -59,6 +59,14 @@ async def apply_by_email(db: Session, item: QueueItem, live: bool) -> tuple[str,
         db.commit()
     if not live:
         return "filled_dry_run", f"Test mode: application email to {job.route_email} written, not sent."
+    from launchpad.discovery.route import company_domains
+    from launchpad.security.outbound import email_matches_employer
+    if not email_matches_employer(job.route_email, job.company, company_domains(job)):
+        existing.source_note = (f"Check this address: {job.route_email} doesn't look like {job.company}'s. "
+                                "Scam ads collect resumes this way.")[:300]
+        db.commit()
+        return "needs_you", f"Application email to {job.route_email} needs your OK: the address doesn't look like " \
+                            f"{job.company}'s."
     if not prefs["runner"].get("email_without_asking") or not gmail_ready():
         return "needs_you", f"Application email to {job.route_email} is ready - approve it in Email."
     existing.status = "approved"

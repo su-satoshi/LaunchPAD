@@ -33,3 +33,14 @@ data/
 
 # old versions (contain old keys) - never commit
 resources/
+
+# any other credential-looking files
+*.pem
+*.key
+*.p12
+*.pfx
+*credentials*.json
+client_secret*.json
+*token*.json
+.env.*
+!.env.example

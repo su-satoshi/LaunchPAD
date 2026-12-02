@@ -11,9 +11,14 @@ export class ApiError extends Error {
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api${path}`, {
     method,
-    headers: body instanceof FormData || body === undefined ? undefined : { "Content-Type": "application/json" },
+    // X-LaunchPAD marks requests from this dashboard; the API refuses writes without it (CSRF guard)
+    headers: body instanceof FormData || body === undefined ? { "X-LaunchPAD": "1" } : { "Content-Type": "application/json", "X-LaunchPAD": "1" },
+    credentials: "same-origin",
     body: body instanceof FormData ? body : body === undefined ? undefined : JSON.stringify(body),
   });
+  if (res.status === 401 && typeof window !== "undefined" && !path.startsWith("/auth/")) {
+    window.dispatchEvent(new Event("lp-signed-out"));      // AuthGate shows the sign-in screen
+  }
   if (!res.ok) {
     let detail = `Request failed (${res.status})`;
     try {

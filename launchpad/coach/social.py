@@ -180,6 +180,9 @@ async def scan_hiring_posts(platform: str) -> dict:
         if not fresh:
             return {"platform": platform, "found": len(posts), "drafted": 0}
         m = master(db)
+        from launchpad.security.posting_guard import scan_posting
+        for p in fresh:
+            p["text"] = scan_posting(p["text"]).text           # strip hidden / invisible text first
         block = "\n\n".join(f"[{i}] by {p['author'] or 'unknown'}\n{p['text'][:1200]}" for i, p in enumerate(fresh))
         data = await asyncio.to_thread(ask_json, "hiring_scan",
                                        FIT_PROMPT.format(site=platform.title(), posts=block), tier="fast",
@@ -209,18 +212,30 @@ async def scan_hiring_posts(platform: str) -> dict:
 
 
 async def run_autopilot(platform: str, ids: list[int]) -> int:
-    """Post drafts without asking, if autopilot is on for this site, within its daily cap."""
+    """Post drafts without asking, if autopilot is on for this site, within its daily cap.
+    Only replies that pass the outbound checks (no phone numbers, no emails or links that aren't yours,
+    no echoed instructions) and whose hiring post wasn't flagged are posted; the rest wait for you."""
     from launchpad.coach.outreach import deliver
+    from launchpad.security.outbound import reply_problems
+    from launchpad.security.posting_guard import scan_posting
     db = SessionLocal()
     try:
         prefs = get_prefs(db)["social"]
         if not prefs.get("autopilot", {}).get(platform):
             return 0
         room = int(prefs.get("daily_cap", {}).get(platform, 3)) - auto_sent_today(db, platform)
-        chosen = ids[:max(0, room)]
-        for oid in chosen:
+        m = master(db)
+        chosen = []
+        for oid in ids:
+            if len(chosen) >= max(0, room):
+                break
             o = db.get(Outreach, oid)
+            problems = reply_problems(o.body, m) + scan_posting(o.post_text or "").flags
+            if problems:
+                o.source_note = ("Held for you: " + "; ".join(problems))[:300]
+                continue
             o.status, o.auto = "approved", True
+            chosen.append(oid)
         db.commit()
     finally:
         db.close()

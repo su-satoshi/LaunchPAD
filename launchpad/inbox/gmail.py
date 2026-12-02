@@ -35,13 +35,14 @@ def gmail_ready() -> bool:
 
 
 def _save_token(token_json: str) -> None:
+    """Write the Gmail token readable by you only, from the first byte (no window with default permissions)."""
+    import os
     p = get_settings().token_path
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(token_json)
-    try:
-        p.chmod(0o600)
-    except OSError:
-        pass
+    fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(token_json)
+    os.chmod(p, 0o600)
 
 
 def service():

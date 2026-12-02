@@ -112,7 +112,12 @@ async def _open_form(page, job: dict) -> None:
         url = url.rstrip("/") + "/application"
     if not safe_http_url(url):
         raise BrowserAgentError("application link is not a web address")
+    from launchpad.security.urls import is_public_url
+    if not await is_public_url(url):       # never type your details into a page on the local network
+        raise BrowserAgentError("application link points at a private or local address")
     await page.goto(url, wait_until="domcontentloaded", timeout=45_000)
+    if not await is_public_url(page.url):
+        raise BrowserAgentError("the application page redirected to a private or local address")
     await asyncio.sleep(2.5)
     fields = await page.evaluate(forms.FIELDS_JS)
     if len([f for f in fields if f["type"] not in ("checkbox",)]) < 3:

@@ -69,7 +69,7 @@ def client():
     from fastapi.testclient import TestClient
 
     from launchpad.api.app import app
-    with TestClient(app, base_url="http://testserver") as c:
+    with TestClient(app, base_url="http://testserver", headers={"X-LaunchPAD": "1"}) as c:
         yield c
 
 

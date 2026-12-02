@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import Providers from "./providers";
 import Nav from "@/components/Nav";
+import AuthGate from "@/components/AuthGate";
 
 export const metadata: Metadata = {
   title: "LaunchPAD",
@@ -15,10 +16,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en-AU">
       <body>
         <Providers>
-          <Nav />
-          <main className="min-w-0 lg:pl-[244px]">
-            <div className="mx-auto max-w-page px-5 pb-20 pt-7 sm:px-8 lg:px-10 lg:pt-9">{children}</div>
-          </main>
+          <AuthGate>
+            <Nav />
+            <main className="min-w-0 lg:pl-[244px]">
+              <div className="mx-auto max-w-page px-5 pb-20 pt-7 sm:px-8 lg:px-10 lg:pt-9">{children}</div>
+            </main>
+          </AuthGate>
         </Providers>
       </body>
     </html>

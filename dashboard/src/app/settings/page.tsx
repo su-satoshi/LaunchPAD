@@ -5,12 +5,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Check, ChevronDown, Circle, Loader2, Plus, Rocket, Trash2, X } from "lucide-react";
 import clsx from "clsx";
-import { Field, Loading, PageHead, Section, Tabs, Toggle } from "@/components/ui";
+import { Empty, Field, Loading, PageHead, Section, Tabs, Toggle } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { useLanes } from "@/lib/hooks";
+import { useAuth } from "@/components/AuthGate";
 
-type Tab = "profile" | "preferences" | "sources" | "connections";
+type Tab = "profile" | "preferences" | "sources" | "connections" | "security";
 
 // ── Optimise and start ──────────────────────────────────────────────────────
 const STEPS: [string, string][] = [["profile", "Read your profile"], ["optimise", "Optimise wording and keywords"], ["lanes", "Switch on what you chose"],
@@ -492,6 +493,117 @@ function SourcesTab() {
   );
 }
 
+// ── Security ────────────────────────────────────────────────────────────────
+function Codes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
+  const download = () => {
+    const blob = new Blob([`LaunchPAD recovery codes (each works once)\n\n${codes.join("\n")}\n`], { type: "text/plain" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "launchpad-recovery-codes.txt";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  return (
+    <div className="rounded-2xl border border-tintline bg-tint p-5">
+      <p className="font-medium text-purpledark">Save these recovery codes now</p>
+      <p className="mt-1 text-sm text-purpledark">Each one signs you in once if you lose your phone. They won't be shown again.</p>
+      <ul className="mt-3 grid grid-cols-2 gap-1.5 font-mono text-sm sm:grid-cols-5">{codes.map((c) => <li key={c} className="rounded-lg bg-surface px-2 py-1 text-center">{c}</li>)}</ul>
+      <div className="mt-4 flex gap-2"><button className="btn-quiet" onClick={download}>Download as a file</button><button className="btn-primary" onClick={onDone}>I've saved them</button></div>
+    </div>
+  );
+}
+
+function SecurityTab() {
+  const qc = useQueryClient();
+  const { data: st } = useAuth();
+  const [pw, setPw] = useState({ password: "", confirm: "", current: "", code: "" });
+  const [setup, setSetup] = useState<any>(null);
+  const [code, setCode] = useState("");
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const refresh = () => qc.invalidateQueries({ queryKey: ["auth"] });
+  const err = (e: Error) => toast.error(e.message);
+  const setPassword = useMutation({ mutationFn: () => api.post("/auth/password", { password: pw.password, current: pw.current, code: pw.code }),
+    onSuccess: () => { toast.success(st?.enabled ? "Password changed. Other devices were signed out." : "Sign-in is on"); setPw({ password: "", confirm: "", current: "", code: "" }); refresh(); }, onError: err });
+  const start = useMutation({ mutationFn: () => api.post<any>("/auth/2fa/start"), onSuccess: setSetup, onError: err });
+  const confirm = useMutation({ mutationFn: () => api.post<{ recovery_codes: string[] }>("/auth/2fa/confirm", { code }),
+    onSuccess: (r) => { setCodes(r.recovery_codes); setSetup(null); setCode(""); refresh(); }, onError: err });
+  const [check, setCheck] = useState({ password: "", code: "" });
+  const off2fa = useMutation({ mutationFn: () => api.post("/auth/2fa/disable", check), onSuccess: () => { toast("Two-factor is off"); setCheck({ password: "", code: "" }); refresh(); }, onError: err });
+  const newCodes = useMutation({ mutationFn: () => api.post<{ recovery_codes: string[] }>("/auth/recovery-codes", check), onSuccess: (r) => { setCodes(r.recovery_codes); setCheck({ password: "", code: "" }); refresh(); }, onError: err });
+  const offAll = useMutation({ mutationFn: () => api.post("/auth/disable", check), onSuccess: () => { toast("Sign-in is off"); setCheck({ password: "", code: "" }); refresh(); }, onError: err });
+  const sessions = useQuery({ queryKey: ["sessions"], queryFn: () => api.get<any[]>("/auth/sessions"), enabled: !!st?.enabled });
+  const endOthers = useMutation({ mutationFn: () => api.post("/auth/sessions/end-others"), onSuccess: () => { toast("Signed out everywhere else"); sessions.refetch(); } });
+  const logout = useMutation({ mutationFn: () => api.post("/auth/logout"), onSuccess: () => { qc.clear(); refresh(); } });
+  if (!st) return <Loading />;
+  const mismatch = pw.confirm && pw.password !== pw.confirm;
+
+  return (
+    <div className="max-w-3xl">
+      <Section title="Sign-in" className="mt-0" note="LaunchPAD only answers this Mac. A password stops other people and programs on this Mac from using it.">
+        <form className="panel grid gap-4 p-5 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (!mismatch) setPassword.mutate(); }}>
+          <p className="text-sm sm:col-span-2">{st.enabled ? <span className="chip border-purple bg-purple text-white">On</span> : <span className="chip border-line bg-raised text-muted">Off</span>}
+            <span className="ml-2 text-muted">{st.enabled ? "Change your password below." : "Choose a password of 10 or more characters to switch it on."}</span></p>
+          {st.enabled && <Field label="Current password"><input className="input" type="password" autoComplete="current-password" required value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></Field>}
+          {st.enabled && st.two_factor && <Field label="Authenticator code"><input className="input" inputMode="numeric" autoComplete="one-time-code" required value={pw.code} onChange={(e) => setPw({ ...pw, code: e.target.value })} /></Field>}
+          <Field label={st.enabled ? "New password" : "Password"}><input className="input" type="password" autoComplete="new-password" minLength={10} required value={pw.password} onChange={(e) => setPw({ ...pw, password: e.target.value })} /></Field>
+          <Field label="Type it again"><input className="input" type="password" autoComplete="new-password" required value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} /></Field>
+          {mismatch && <p className="text-sm text-bad sm:col-span-2">The passwords don't match.</p>}
+          <div className="sm:col-span-2"><button className="btn-primary" disabled={setPassword.isPending || !!mismatch}>{st.enabled ? "Change password" : "Switch sign-in on"}</button></div>
+        </form>
+      </Section>
+
+      {st.enabled && (
+        <Section title="Two-factor sign-in" note="A 6-digit code from an authenticator app (Google Authenticator, 1Password, Authy, Microsoft Authenticator) as well as your password.">
+          {codes ? <Codes codes={codes} onDone={() => setCodes(null)} /> : st.two_factor ? (
+            <div className="panel p-5">
+              <p className="text-sm"><span className="chip border-purple bg-purple text-white">On</span><span className="ml-2 text-muted">{st.recovery_left} recovery codes left.</span></p>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <Field label="Password"><input className="input" type="password" autoComplete="current-password" value={check.password} onChange={(e) => setCheck({ ...check, password: e.target.value })} /></Field>
+                <Field label="Authenticator code"><input className="input" inputMode="numeric" autoComplete="one-time-code" value={check.code} onChange={(e) => setCheck({ ...check, code: e.target.value })} /></Field>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button className="btn-quiet" onClick={() => newCodes.mutate()} disabled={!check.password || !check.code}>Make new recovery codes</button>
+                <button className="btn-ghost text-bad" onClick={() => off2fa.mutate()} disabled={!check.password || !check.code}>Switch two-factor off</button>
+              </div>
+            </div>
+          ) : setup ? (
+            <div className="panel grid gap-5 p-5 sm:grid-cols-[auto_1fr]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={String(setup.qr).startsWith("data:image/svg+xml") ? setup.qr : ""} alt="QR code for your authenticator app"
+                width={180} height={180} className="h-[180px] w-[180px] rounded-xl border border-line bg-white p-2" />
+              <div>
+                <p className="font-medium">Scan this with your authenticator app</p>
+                <p className="mt-1 text-sm text-muted">Or type this key: <code className="break-all rounded bg-raised px-1">{setup.secret}</code></p>
+                <form className="mt-4 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); confirm.mutate(); }}>
+                  <input className="input w-40 tracking-[0.3em]" inputMode="numeric" autoComplete="one-time-code" placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} />
+                  <button className="btn-primary" disabled={confirm.isPending || code.length < 6}>Check code and switch on</button>
+                </form>
+              </div>
+            </div>
+          ) : <Empty action={<button className="btn-primary" onClick={() => start.mutate()}>Set up two-factor</button>}>Two-factor is off.</Empty>}
+        </Section>
+      )}
+
+      {st.enabled && (
+        <Section title="Where you're signed in" action={<div className="flex gap-2"><button className="btn-quiet" onClick={() => endOthers.mutate()}>Sign out everywhere else</button><button className="btn-ghost" onClick={() => logout.mutate()}>Sign out</button></div>}>
+          <ul className="panel">{(sessions.data ?? []).map((s, i) => (
+            <li key={i} className="row text-sm"><span className="min-w-0 flex-1 truncate">{s.device || "Browser"}</span>
+              <span className="text-muted">{s.current ? "This window" : `Last used ${ago(s.last + "Z")}`}</span></li>))}</ul>
+        </Section>
+      )}
+
+      {st.enabled && !st.two_factor && (
+        <Section title="Switch sign-in off">
+          <div className="panel flex flex-wrap items-end gap-3 p-5">
+            <Field label="Password"><input className="input w-60" type="password" autoComplete="current-password" value={check.password} onChange={(e) => setCheck({ ...check, password: e.target.value })} /></Field>
+            <button className="btn-ghost text-bad" onClick={() => offAll.mutate()} disabled={!check.password}>Switch sign-in off</button>
+          </div>
+        </Section>
+      )}
+    </div>
+  );
+}
+
 // ── Connections ─────────────────────────────────────────────────────────────
 const SIGN_INS = [["LinkedIn", "https://www.linkedin.com/login"], ["Seek", "https://www.seek.com.au/oauth/login"],
   ["Indeed", "https://secure.indeed.com/auth"], ["Reddit", "https://old.reddit.com/login"], ["Glassdoor", "https://www.glassdoor.com.au/profile/login_input.htm"]];
@@ -549,11 +661,12 @@ function Inner() {
     <div>
       <PageHead title="Settings" />
       <Tabs value={tab} onChange={setTab} tabs={[{ value: "profile", label: "Profile" }, { value: "preferences", label: "Preferences" },
-        { value: "sources", label: "Sources" }, { value: "connections", label: "Connections" }]} />
+        { value: "sources", label: "Sources" }, { value: "connections", label: "Connections" }, { value: "security", label: "Security" }]} />
       {tab === "profile" && <ProfileTab />}
       {tab === "preferences" && <PreferencesTab />}
       {tab === "sources" && <SourcesTab />}
       {tab === "connections" && <ConnectionsTab />}
+      {tab === "security" && <SecurityTab />}
     </div>
   );
 }

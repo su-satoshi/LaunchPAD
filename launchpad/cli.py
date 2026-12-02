@@ -98,6 +98,18 @@ def serve(port: int = typer.Option(None, help="API port (default 8000)")):
                 log_level="info", access_log=False)
 
 
+@app.command("reset-login")
+def reset_login():
+    """Locked out? Switch website sign-in and two-factor off (needs your Mac account, run in this folder)."""
+    from launchpad.security import auth
+    db = _db()
+    try:
+        auth.disable(db)
+    finally:
+        db.close()
+    typer.echo("Sign-in is off. Open LaunchPAD and set a new password in Settings > Security.")
+
+
 @app.command()
 def start():
     """API + scheduler + dashboard. Ctrl+C stops everything."""

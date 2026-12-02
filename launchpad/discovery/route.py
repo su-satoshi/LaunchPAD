@@ -24,7 +24,7 @@ import asyncio
 import difflib
 import logging
 import re
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin
 
 import httpx
 from sqlalchemy import select
@@ -34,7 +34,7 @@ from launchpad.db import Job, kv_get, kv_set
 from launchpad.discovery.ats import AUTO_APPLY_ATS, detect_ats, fetch_ats, vendor_of
 from launchpad.discovery.base import http_client
 from launchpad.pipeline.normalize import company_key
-from launchpad.security.urls import hostname, safe_http_url, valid_email
+from launchpad.security.urls import hostname, is_public_url, safe_http_url, valid_email
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +107,8 @@ async def _probe_ats(client: httpx.AsyncClient, company: str) -> dict | None:
             cfg = {"ats": ats, "id": slug}
             try:
                 jobs = await fetch_ats(cfg, company, client=client)
-            except Exception:
+            except Exception as e:                          # most guesses simply don't exist
+                logger.debug(f"no {ats} board '{slug}': {e}")
                 continue
             if jobs:
                 return cfg
@@ -117,11 +118,16 @@ async def _probe_ats(client: httpx.AsyncClient, company: str) -> dict | None:
 async def _careers_page(client: httpx.AsyncClient, domain: str) -> dict:
     """Read the company's careers page for a careers-system link and a jobs mailbox."""
     found: dict = {"domain": domain}
+    if not await is_public_url(f"https://{domain}/"):          # domains come from ad text: never the local network
+        return found
     for path in ("/careers", "/jobs", "/careers/", "/join-us", "/work-with-us", "/"):
         url = f"https://{domain}{path}"
         try:
             r = await client.get(url)
-        except Exception:
+        except Exception as e:
+            logger.debug(f"careers page {url}: {e}")
+            continue
+        if not await is_public_url(str(r.url)):                    # a redirect into the local network
             continue
         if r.status_code >= 400 or "text/html" not in r.headers.get("content-type", ""):
             continue
@@ -167,7 +173,7 @@ async def _company_info(db: Session, client: httpx.AsyncClient, job: Job) -> dic
 async def resolve(db: Session, job: Job, client: httpx.AsyncClient) -> None:
     # 1. the ad already links to the company's own form
     direct = safe_http_url(job.apply_url)
-    if direct and not _is_board(direct):
+    if direct and not _is_board(direct) and await is_public_url(direct):
         ats = (detect_ats(direct) or {}).get("ats") or vendor_of(direct)
         job.route, job.route_url = ("ats" if ats in AUTO_APPLY_ATS else "site"), direct
         job.ats = ats or job.ats
@@ -185,7 +191,7 @@ async def resolve(db: Session, job: Job, client: httpx.AsyncClient) -> None:
         best = max(postings, key=lambda p: title_match(job.title, p.title), default=None)
         if best and title_match(job.title, best.title) >= 0.72:
             url = safe_http_url(best.apply_url or best.url)
-            if url:
+            if url and await is_public_url(url):
                 job.route = "ats" if cfg["ats"] in AUTO_APPLY_ATS else "site"
                 job.route_url, job.ats = url, cfg["ats"]
                 job.route_note = f"Same job on {job.company}'s careers page ({cfg['ats'].title()})"

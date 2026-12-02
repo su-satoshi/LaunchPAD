@@ -34,6 +34,14 @@ def resume(tmp_path):
     return render(PROFILE, base_content(PROFILE, "retail"), "test_resume")
 
 
+@pytest.fixture(autouse=True)
+def allow_local_pages(monkeypatch):
+    """The fixtures are served from 127.0.0.1, which the engine refuses in real use (private address)."""
+    async def public(url):
+        return True
+    monkeypatch.setattr("launchpad.security.urls.is_public_url", public)
+
+
 def _job(url):
     return {"id": 1, "title": "Casual Retail", "company": "Test", "url": url, "apply_url": url, "ats": ""}
 

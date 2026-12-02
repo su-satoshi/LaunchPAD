@@ -223,11 +223,15 @@ def test_route_finder_prefers_company_careers_then_email(db):
     db.add_all([a, b, c])
     db.commit()
 
+    async def public(url):
+        return True
+
     async def run():
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
             for j in (a, b, c):
                 await R.resolve(db, j, client)
-    asyncio.run(run())
+    with patch.object(R, "is_public_url", public):
+        asyncio.run(run())
     assert (a.route, a.ats) == ("ats", "greenhouse") and a.route_url.endswith("/jobs/1")
     assert (b.route, b.route_email) == ("email", "careers@acmewidgets.com.au")
     assert (c.route, c.ats) == ("ats", "lever")
