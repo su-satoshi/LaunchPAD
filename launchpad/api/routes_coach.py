@@ -1,0 +1,249 @@
+"""Coach packs, interview prep, outreach approvals, inbox suggestions, reminders."""
+from __future__ import annotations
+
+import asyncio
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from launchpad.api import serialize as S
+from launchpad.db import InboxItem, Job, Outreach, Pack, Prep, Reminder, SessionLocal, get_db
+from launchpad.util import spawn, utcnow
+
+router = APIRouter()
+
+
+# ── packs ────────────────────────────────────────────────────────────────────
+
+@router.get("/packs")
+def packs(status: str | None = None, db: Session = Depends(get_db)):
+    stmt = select(Pack).order_by(Pack.created_at.desc())
+    if status:
+        stmt = stmt.where(Pack.status.in_(status.split(",")))
+    return [S.pack(p) for p in db.scalars(stmt.limit(200))]
+
+
+@router.get("/packs/{pack_id}")
+def pack(pack_id: int, db: Session = Depends(get_db)):
+    p = db.get(Pack, pack_id)
+    if not p:
+        raise HTTPException(404, "pack not found")
+    return S.pack(p, full=True)
+
+
+def _build_bg(job_id: int) -> None:
+    from launchpad.coach.packs import build_pack
+    db = SessionLocal()
+    try:
+        build_pack(db, job_id)
+    finally:
+        db.close()
+
+
+@router.post("/jobs/{job_id}/pack")
+async def build(job_id: int, db: Session = Depends(get_db)):
+    """Build (or rebuild) a review pack for any job."""
+    job = db.get(Job, job_id)
+    if not job:
+        raise HTTPException(404, "job not found")
+    spawn(asyncio.to_thread(_build_bg, job_id))
+    return {"started": True}
+
+
+@router.post("/packs/build-today")
+async def build_today():
+    from launchpad.coach.packs import build_daily_packs
+    spawn(asyncio.to_thread(build_daily_packs))
+    return {"started": True}
+
+
+@router.post("/packs/{pack_id}/applied")
+def pack_applied(pack_id: int, db: Session = Depends(get_db)):
+    p = db.get(Pack, pack_id)
+    if not p:
+        raise HTTPException(404, "pack not found")
+    p.status = "applied"
+    p.job.status, p.job.applied_at, p.job.applied_via = "applied", utcnow(), "you"
+    db.commit()
+    return S.pack(p)
+
+
+@router.post("/packs/{pack_id}/dismiss")
+def pack_dismiss(pack_id: int, db: Session = Depends(get_db)):
+    p = db.get(Pack, pack_id)
+    if not p:
+        raise HTTPException(404, "pack not found")
+    p.status, p.job.status = "dismissed", "skipped"
+    db.commit()
+    return S.pack(p)
+
+
+# ── interview prep ───────────────────────────────────────────────────────────
+
+@router.get("/prep")
+def preps(db: Session = Depends(get_db)):
+    out = []
+    for p in db.scalars(select(Prep).order_by(Prep.created_at.desc()).limit(50)):
+        j = db.get(Job, p.job_id)
+        out.append({"id": p.id, "job": S.job(j), "overview": (p.content or {}).get("overview", "")})
+    return out
+
+
+@router.get("/prep/{job_id}")
+def get_prep(job_id: int, db: Session = Depends(get_db)):
+    p = db.query(Prep).filter_by(job_id=job_id).first()
+    if not p:
+        raise HTTPException(404, "no prep yet")
+    return {"job": S.job(db.get(Job, job_id)), "content": p.content}
+
+
+@router.post("/prep/{job_id}")
+async def make_prep(job_id: int):
+    from launchpad.inbox.sync import prep_in_background
+    spawn(asyncio.to_thread(prep_in_background, job_id))
+    return {"started": True}
+
+
+@router.post("/prep/{job_id}/mock")
+def mock(job_id: int, body: dict, db: Session = Depends(get_db)):
+    from launchpad.coach.prep import mock_turn
+    history = body.get("history") or []
+    if not isinstance(history, list):
+        raise HTTPException(422, "history must be a list")
+    return mock_turn(db, job_id, history[-10:], str(body.get("audience") or "hiring manager"))
+
+
+# ── outreach ─────────────────────────────────────────────────────────────────
+
+@router.get("/outreach")
+def outreach(status: str | None = None, db: Session = Depends(get_db)):
+    stmt = select(Outreach).order_by(Outreach.created_at.desc())
+    if status:
+        stmt = stmt.where(Outreach.status.in_(status.split(",")))
+    return [S.outreach(o) for o in db.scalars(stmt.limit(300))]
+
+
+@router.put("/outreach/{oid}")
+def edit_outreach(oid: int, body: dict, db: Session = Depends(get_db)):
+    o = db.get(Outreach, oid)
+    if not o or o.status not in ("draft", "approved", "failed"):
+        raise HTTPException(409, "only drafts can be edited")
+    for k in ("subject", "body", "target", "target_name"):
+        if k in body:
+            setattr(o, k, str(body[k])[:20_000])
+    o.status = "draft"
+    db.commit()
+    return S.outreach(o)
+
+
+@router.post("/outreach/{oid}/approve")
+async def approve(oid: int, db: Session = Depends(get_db)):
+    """You approve: email is sent / post is published now."""
+    from launchpad.coach.outreach import deliver
+    o = db.get(Outreach, oid)
+    if not o or o.status not in ("draft", "failed", "approved"):
+        raise HTTPException(409, "not a draft")
+    o.status = "approved"
+    db.commit()
+    spawn(deliver(oid))
+    return S.outreach(o)
+
+
+@router.post("/outreach/{oid}/dismiss")
+def dismiss(oid: int, db: Session = Depends(get_db)):
+    o = db.get(Outreach, oid)
+    if not o:
+        raise HTTPException(404, "not found")
+    o.status = "dismissed"
+    db.commit()
+    return S.outreach(o)
+
+
+@router.post("/outreach/forum-post")
+async def forum_post(body: dict):
+    from launchpad.coach.outreach import draft_open_to_work
+    platform = body.get("platform")
+    if platform not in ("reddit", "linkedin", "glassdoor"):
+        raise HTTPException(422, "platform must be reddit, linkedin or glassdoor")
+    target = str(body.get("target") or "").removeprefix("r/").strip()
+    if platform == "reddit" and not target.replace("_", "").isalnum():
+        raise HTTPException(422, "give a subreddit name")
+    try:
+        o = await draft_open_to_work(platform, target)
+    except ValueError as e:
+        raise HTTPException(409, str(e)) from e
+    if not o:
+        raise HTTPException(502, "couldn't draft the post")
+    return S.outreach(o)
+
+
+@router.post("/outreach/find-referral-threads")
+async def find_threads():
+    from launchpad.coach.outreach import discover_referral_replies
+    return {"drafted": await discover_referral_replies()}
+
+
+# ── inbox & reminders ────────────────────────────────────────────────────────
+
+@router.get("/inbox")
+def inbox(db: Session = Depends(get_db)):
+    from launchpad.db import kv_get
+    rows = db.scalars(select(InboxItem).order_by(InboxItem.received_at.desc()).limit(200))
+    return {"items": [S.inbox_item(i) for i in rows], "last_sync": kv_get(db, "inbox_sync").get("last")}
+
+
+@router.post("/inbox/sync")
+async def inbox_sync():
+    from launchpad.inbox.sync import sync_inbox
+    return await asyncio.to_thread(sync_inbox)
+
+
+@router.post("/inbox/{iid}/accept")
+async def inbox_accept(iid: int, db: Session = Depends(get_db)):
+    from launchpad.inbox.sync import accept, prep_in_background
+    i = db.get(InboxItem, iid)
+    if not i:
+        raise HTTPException(404, "not found")
+    needs_prep = accept(db, i)
+    db.commit()
+    if needs_prep:
+        spawn(asyncio.to_thread(prep_in_background, needs_prep))
+    return S.inbox_item(i)
+
+
+@router.post("/inbox/{iid}/link")
+def inbox_link(iid: int, body: dict, db: Session = Depends(get_db)):
+    i = db.get(InboxItem, iid)
+    job = db.get(Job, int(body.get("job_id", 0) or 0))
+    if not i or not job:
+        raise HTTPException(404, "not found")
+    i.job_id = job.id
+    db.commit()
+    return S.inbox_item(i)
+
+
+@router.post("/inbox/{iid}/dismiss")
+def inbox_dismiss(iid: int, db: Session = Depends(get_db)):
+    i = db.get(InboxItem, iid)
+    if not i:
+        raise HTTPException(404, "not found")
+    i.status = "dismissed"
+    db.commit()
+    return S.inbox_item(i)
+
+
+@router.get("/reminders")
+def reminders(db: Session = Depends(get_db)):
+    return [S.reminder(r) for r in db.scalars(select(Reminder).where(Reminder.done.is_(False))
+                                              .order_by(Reminder.due_at).limit(100))]
+
+
+@router.post("/reminders/{rid}/done")
+def reminder_done(rid: int, db: Session = Depends(get_db)):
+    r = db.get(Reminder, rid)
+    if not r:
+        raise HTTPException(404, "not found")
+    r.done = True
+    db.commit()
+    return S.reminder(r)

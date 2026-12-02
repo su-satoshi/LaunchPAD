@@ -27,3 +27,6 @@ tsconfig.tsbuildinfo
 
 # os
 .DS_Store
+
+# LaunchPAD v2 data (database, resumes, screenshots, Chrome profile, Gmail token)
+data/

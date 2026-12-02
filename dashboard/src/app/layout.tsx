@@ -1,29 +1,22 @@
 import type { Metadata } from "next";
-import { Montserrat } from "next/font/google";
 import "./globals.css";
 import Providers from "./providers";
-
-const montserrat = Montserrat({
-  subsets: ["latin"],
-  variable: "--font-montserrat",
-  weight: ["400", "500", "600", "700", "800"],
-});
+import Nav from "@/components/Nav";
 
 export const metadata: Metadata = {
-  title: "Orion AI — Job Engine",
-  description: "AI-powered job search autopilot",
+  title: "LaunchPAD",
+  description: "Your job search, paced across the day",
   icons: { icon: "/icon.svg" },
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${montserrat.variable}`}>
-      <body className="bg-[#080808] text-white antialiased font-sans">
-        <Providers>{children}</Providers>
+    <html lang="en-AU">
+      <body>
+        <Providers>
+          <Nav />
+          <main className="mx-auto max-w-page px-5 pb-24 pt-8 sm:px-8">{children}</main>
+        </Providers>
       </body>
     </html>
   );

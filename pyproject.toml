@@ -1,0 +1,46 @@
+[project]
+name = "launchpad"
+version = "2.0.0"
+description = "LaunchPAD v2: a paced job-application Runner and an IT career Coach, self-hosted"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "fastapi==0.165.0",
+  "uvicorn[standard]==0.55.0",
+  "sqlalchemy==2.1.9",
+  "alembic==1.20.1",
+  "pydantic==2.14.4",
+  "pydantic-settings==2.16.3",
+  "typer==0.29.3",
+  "anthropic==2.16.0",
+  "httpx==0.29.0",
+  "apscheduler==3.11.3",
+  "python-jobspy==1.5.0",
+  "selectolax==1.0.2",
+  "pypdf==7.2.0",
+  "typst==0.15.2",
+  "pyyaml>=6.0",
+  "playwright==1.65.3",
+  "stagehand==4.5.0",
+  "google-api-python-client==2.202.0",
+  "google-auth-oauthlib==1.5.0",
+  "python-multipart>=0.0.20",
+  "tzdata",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.4", "pytest-asyncio>=1.2", "ruff>=0.14", "pip-audit>=2.9"]
+
+[project.scripts]
+launchpad = "launchpad.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["launchpad"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+filterwarnings = ["ignore::DeprecationWarning"]

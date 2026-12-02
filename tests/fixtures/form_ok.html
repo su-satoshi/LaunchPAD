@@ -1,0 +1,18 @@
+<!doctype html><html><head><title>Apply - Casual Retail Assistant</title></head><body>
+<h1>Casual Retail Assistant</h1>
+<form id="application_form" action="thanks.html" method="get">
+  <div class="field"><label for="first_name">First Name *</label><input id="first_name" name="first_name" required></div>
+  <div class="field"><label for="last_name">Last Name *</label><input id="last_name" name="last_name" required></div>
+  <div class="field"><label for="email">Email *</label><input id="email" name="email" type="email" required></div>
+  <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" type="tel"></div>
+  <div class="field"><label for="resume">Resume/CV *</label><input id="resume" name="resume" type="file" required></div>
+  <fieldset><legend>Do you have the right to work in Australia? *</legend>
+    <label><input type="radio" name="rtw" value="y" required> Yes</label>
+    <label><input type="radio" name="rtw" value="n"> No</label></fieldset>
+  <div class="field"><label for="weekends">Are you available to work weekends? *</label>
+    <select id="weekends" name="weekends" required><option value="">Select...</option><option>Yes</option><option>No</option></select></div>
+  <div class="field"><label for="hear">How did you hear about this job?</label><input id="hear" name="hear"></div>
+  
+  <div class="field"><label><input type="checkbox" name="privacy" required> I agree to the privacy policy *</label></div>
+  <button type="submit">Submit Application</button>
+</form></body></html>

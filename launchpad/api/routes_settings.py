@@ -1,0 +1,210 @@
+"""Profile, answer bank, preferences, directories, integrations, sign-ins."""
+from __future__ import annotations
+
+import asyncio
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from launchpad.api import serialize as S
+from launchpad.config import get_settings
+from launchpad.db import Directory, get_db
+from launchpad.security.urls import safe_http_url
+from launchpad.util import spawn
+
+router = APIRouter(prefix="/settings")
+MAX_RESUME_BYTES = 5_000_000
+
+
+@router.get("/profile")
+def get_profile(db: Session = Depends(get_db)):
+    from launchpad.coach.profile import get_profile as gp
+    from launchpad.coach.profile import is_ready, master
+    row = gp(db)
+    return {"master": master(db), "resume_filename": row.resume_filename, "has_resume_text": bool(row.resume_text),
+            "ready": is_ready(master(db))}
+
+
+@router.put("/profile")
+def put_profile(body: dict, db: Session = Depends(get_db)):
+    from launchpad.coach.profile import EMPTY_PROFILE
+    from launchpad.coach.profile import get_profile as gp
+    from launchpad.util import utcnow
+    m = body.get("master")
+    if not isinstance(m, dict):
+        raise HTTPException(422, "master must be an object")
+    clean = {k: m[k] for k in m if k in EMPTY_PROFILE or k == "variant_summaries"}
+    clean["_updated"] = utcnow().isoformat()        # tells the resume builder to re-render
+    row = gp(db)
+    row.master = clean
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/resume")
+async def upload_resume(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    from launchpad.coach.profile import extract_resume_text
+    from launchpad.coach.profile import get_profile as gp
+    name = (file.filename or "resume").lower()
+    if not name.endswith((".pdf", ".docx", ".txt", ".md")):
+        raise HTTPException(422, "upload a PDF, DOCX or text file")
+    content = await file.read(MAX_RESUME_BYTES + 1)
+    if len(content) > MAX_RESUME_BYTES:
+        raise HTTPException(413, "file too large (5 MB max)")
+    text = await asyncio.to_thread(extract_resume_text, name, content)
+    if len(text.strip()) < 200:
+        raise HTTPException(422, "couldn't read text from that file - try a text-based PDF or DOCX")
+    row = gp(db)
+    row.resume_text, row.resume_filename = text[:60_000], file.filename or "resume"
+    db.commit()
+    return {"ok": True, "chars": len(text)}
+
+
+@router.post("/profile/build")
+async def build_profile(db: Session = Depends(get_db)):
+    """Opus turns your uploaded resume into the structured master profile (keeps your answers and links)."""
+    from launchpad.coach.profile import build_from_resume, master
+    from launchpad.coach.profile import get_profile as gp
+    from launchpad.util import utcnow
+    row = gp(db)
+    if not row.resume_text:
+        raise HTTPException(409, "upload your resume first")
+    m = await asyncio.to_thread(build_from_resume, row.resume_text, master(db))
+    m["_updated"] = utcnow().isoformat()
+    row.master = m
+    db.commit()
+    return {"ok": True, "master": m}
+
+
+@router.get("/preferences")
+def get_preferences(db: Session = Depends(get_db)):
+    from launchpad.pipeline.prefs import get_prefs
+    return get_prefs(db)
+
+
+@router.put("/preferences")
+def put_preferences(body: dict, db: Session = Depends(get_db)):
+    from launchpad.pipeline.prefs import save_prefs
+    if not isinstance(body, dict):
+        raise HTTPException(422, "expected an object")
+    cats = body.get("categories")
+    if cats is not None and (not isinstance(cats, list) or any(c.get("lane") not in ("runner", "coach")
+                                                                for c in cats if isinstance(c, dict))):
+        raise HTTPException(422, "each category needs lane runner or coach")
+    return save_prefs(db, body)
+
+
+@router.get("/directories")
+def directories(db: Session = Depends(get_db)):
+    return [S.directory(d) for d in db.scalars(select(Directory).order_by(Directory.kind, Directory.name))]
+
+
+@router.post("/directories")
+def add_directory(body: dict, db: Session = Depends(get_db)):
+    """Add a company careers page (ATS detected automatically) or a job-board search URL with {q}."""
+    from launchpad.discovery.directories import directory_for_careers_url
+    name, url = str(body.get("name") or "").strip(), str(body.get("url") or "").strip()
+    lanes = [x for x in (body.get("lanes") or ["runner", "coach"]) if x in ("runner", "coach")]
+    if not name or not safe_http_url(url.replace("{q}", "x").replace("{slug}", "x")):
+        raise HTTPException(422, "give a name and an http(s) URL")
+    d = directory_for_careers_url(name, url, lanes)
+    if "{q}" in url or "{slug}" in url:
+        d.kind, d.config, d.mode, d.notes = "browser", {"search_url": url}, "assisted", "search page"
+    db.add(d)
+    db.commit()
+    return S.directory(d)
+
+
+@router.put("/directories/{did}")
+def update_directory(did: int, body: dict, db: Session = Depends(get_db)):
+    d = db.get(Directory, did)
+    if not d:
+        raise HTTPException(404, "not found")
+    if "mode" in body:
+        if body["mode"] not in ("search", "auto", "assisted", "off"):
+            raise HTTPException(422, "mode must be search, auto, assisted or off")
+        if body["mode"] == "auto" and d.name.lower() in ("linkedin", "seek", "indeed"):
+            raise HTTPException(422, f"{d.name}'s terms don't allow automated applying - use assisted")
+        d.mode = body["mode"]
+    if "enabled" in body:
+        d.enabled = bool(body["enabled"])
+    if "lanes" in body and isinstance(body["lanes"], list):
+        d.lanes = [x for x in body["lanes"] if x in ("runner", "coach")]
+    if "config" in body and isinstance(body["config"], dict):
+        cfg = dict(d.config or {})
+        for k in ("search_url", "queries", "location", "daterange", "max_pages", "results"):
+            if k in body["config"]:
+                cfg[k] = body["config"][k]
+        if cfg.get("search_url") and not safe_http_url(str(cfg["search_url"]).replace("{q}", "x")
+                                                       .replace("{slug}", "x")):
+            raise HTTPException(422, "search_url must be http(s)")
+        d.config = cfg
+    db.commit()
+    return S.directory(d)
+
+
+@router.delete("/directories/{did}")
+def delete_directory(did: int, db: Session = Depends(get_db)):
+    d = db.get(Directory, did)
+    if not d:
+        raise HTTPException(404, "not found")
+    db.delete(d)
+    db.commit()
+    return {"ok": True}
+
+
+@router.get("/status")
+def status(db: Session = Depends(get_db)):
+    from launchpad.browser.agent import browser_status
+    from launchpad.runner.worker import runner_mode
+    from launchpad.inbox.gmail import gmail_ready
+    from launchpad.scheduler import next_runs
+    s = get_settings()
+    return {"anthropic_key": bool(s.anthropic_api_key), "models": {"fast": s.model_fast, "write": s.model_write,
+                                                                   "deep": s.model_deep},
+            "budget_usd": s.ai_monthly_budget_usd,
+            "gmail_connected": gmail_ready(), "gmail_credentials_file": s.gmail_credentials_path.exists(),
+            "ntfy": bool(s.ntfy_url), "browser": browser_status(), "schedule": next_runs(),
+            "timezone": s.timezone, "runner_mode": runner_mode(db)}
+
+
+@router.post("/gmail/connect")
+def gmail_connect():
+    from launchpad.inbox.gmail import start_oauth
+    try:
+        return {"url": start_oauth()}
+    except (FileNotFoundError, RuntimeError) as e:
+        raise HTTPException(409, str(e)) from e
+
+
+@router.post("/login")
+async def login(body: dict):
+    """Open the LaunchPAD Chrome profile on a site so you can sign in once."""
+    from launchpad.browser.agent import open_for_login, profile_lock
+    url = safe_http_url(body.get("url"))
+    if not url:
+        raise HTTPException(422, "give the site's sign-in URL")
+    if profile_lock.locked():
+        raise HTTPException(409, "The LaunchPAD browser is busy - try again in a minute")
+    spawn(open_for_login(url))
+    return {"started": True, "detail": "A Chrome window opened on your Mac - sign in, then close it."}
+
+
+@router.put("/runner-mode")
+def set_runner_mode(body: dict, db: Session = Depends(get_db)):
+    """Switch between practice (fill, never submit) and live (submit) from the dashboard."""
+    from launchpad.db import kv_set, log_event
+    mode = body.get("mode")
+    if mode not in ("dry_run", "live"):
+        raise HTTPException(422, "mode must be dry_run or live")
+    kv_set(db, "runner_mode", {"mode": mode})
+    log_event(db, "settings", f"Runner switched to {'live' if mode == 'live' else 'practice'} mode")
+    db.commit()
+    return {"mode": mode}
+
+
+@router.post("/test-alert")
+def test_alert():
+    from launchpad.notify import notify
+    return {"sent": notify("LaunchPAD", "Test alert - phone notifications work.")}

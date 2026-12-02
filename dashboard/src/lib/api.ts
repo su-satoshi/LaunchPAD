@@ -1,104 +1,67 @@
-import axios from "axios";
+// Thin fetch client. Requests go to /api, which Next proxies to the LaunchPAD service on this Mac.
 
-export const api = axios.create({
-  baseURL: "/api",
-  headers: { "Content-Type": "application/json" },
-});
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
 
-// Jobs
-export const getJobs = (params?: Record<string, unknown>) =>
-  api.get("/jobs", { params }).then((r) => r.data);
-export const getJob = (id: number) => api.get(`/jobs/${id}`).then((r) => r.data);
-export const updateJobStatus = (id: number, status: string) =>
-  api.patch(`/jobs/${id}/status`, null, { params: { status } }).then((r) => r.data);
-export const triggerSearch = () =>
-  api.post("/jobs/search/trigger").then((r) => r.data);
-export const getJobStats = () => api.get("/jobs/stats/summary").then((r) => r.data);
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: body instanceof FormData || body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body instanceof FormData ? body : body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!res.ok) {
+    let detail = `Request failed (${res.status})`;
+    try {
+      const j = await res.json();
+      if (typeof j.detail === "string") detail = j.detail;
+    } catch {}
+    throw new ApiError(res.status, detail);
+  }
+  return res.json() as Promise<T>;
+}
 
-// Emails
-export const getEmails = (params?: Record<string, unknown>) =>
-  api.get("/emails", { params }).then((r) => r.data);
-export const getEmail = (id: number) => api.get(`/emails/${id}`).then((r) => r.data);
-export const updateEmail = (id: number, data: Record<string, unknown>) =>
-  api.patch(`/emails/${id}`, data).then((r) => r.data);
-export const sendEmail = (id: number, overrides?: Record<string, unknown>) =>
-  api.post(`/emails/${id}/send`, overrides || {}).then((r) => r.data);
-export const createDraftEmail = (data: Record<string, unknown>) =>
-  api.post("/emails/draft", data).then((r) => r.data);
-export const deleteEmail = (id: number) =>
-  api.delete(`/emails/${id}`).then((r) => r.data);
-
-// Applications
-export const getApplications = (params?: Record<string, unknown>) =>
-  api.get("/applications", { params }).then((r) => r.data);
-export const updateApplication = (id: number, data: Record<string, unknown>) =>
-  api.patch(`/applications/${id}`, data).then((r) => r.data);
-export const getPipelineStats = () =>
-  api.get("/applications/stats/pipeline").then((r) => r.data);
-
-// Settings
-export const getProfile = () => api.get("/settings/profile").then((r) => r.data);
-export const updateProfile = (data: Record<string, unknown>) =>
-  api.put("/settings/profile", data).then((r) => r.data);
-export const getPreferences = () =>
-  api.get("/settings/preferences").then((r) => r.data);
-export const updatePreferences = (data: Record<string, unknown>) =>
-  api.put("/settings/preferences", data).then((r) => r.data);
-
-// Resume upload: use fetch directly so the browser sets the correct multipart boundary
-export const uploadResume = (file: File): Promise<Record<string, unknown>> => {
-  const form = new FormData();
-  form.append("file", file);
-  return fetch("/api/settings/resume", { method: "POST", body: form })
-    .then(async (r) => {
-      if (!r.ok) {
-        const text = await r.text();
-        throw new Error(text || `Upload failed: ${r.status}`);
-      }
-      return r.json() as Promise<Record<string, unknown>>;
-    });
+export const api = {
+  get: <T>(p: string) => call<T>("GET", p),
+  post: <T>(p: string, b?: unknown) => call<T>("POST", p, b ?? {}),
+  put: <T>(p: string, b: unknown) => call<T>("PUT", p, b),
+  del: <T>(p: string) => call<T>("DELETE", p),
+  upload: <T>(p: string, f: File) => {
+    const fd = new FormData();
+    fd.append("file", f);
+    return call<T>("POST", p, fd);
+  },
 };
 
-// Dashboard
-export const getDashboard = () => api.get("/dashboard").then((r) => r.data);
-
-// API status / usage tracker
-export const getApiStatus = () => api.get("/settings/api-status").then((r) => r.data);
-
-// Bulk apply from URL
-export const bulkApplyFromUrl = (url: string, dry_run = false) =>
-  api.post("/jobs/bulk-apply", { url, dry_run }).then((r) => r.data);
-
-// Auto-apply via Playwright
-export const autoApplyJob = (jobId: number) =>
-  api.post(`/jobs/auto-apply/${jobId}`).then((r) => r.data);
-
-// Link verification
-export const verifyLinks = () =>
-  api.post("/jobs/verify-links").then((r) => r.data);
-
-
-// Referrals: details, forum discovery, drafted posts
-export const getReferralProfile = () => api.get("/referrals/profile").then((r) => r.data);
-export const updateReferralProfile = (data: Record<string, unknown>) =>
-  api.put("/referrals/profile", data).then((r) => r.data);
-export const resetReferralProfileToResume = () =>
-  api.post("/referrals/profile/use-resume").then((r) => r.data);
-export const getReferralPlatforms = () => api.get("/referrals/platforms").then((r) => r.data);
-export const openPlatformLogin = (platform: string) =>
-  api.post(`/referrals/login/${platform}`).then((r) => r.data);
-export const finishPlatformLogin = () => api.post("/referrals/login-done").then((r) => r.data);
-export const discoverReferralThreads = (platforms?: string[]) =>
-  api.post("/referrals/discover", { platforms }).then((r) => r.data);
-export const composeOpenToWork = (platforms?: string[]) =>
-  api.post("/referrals/compose", { platforms }).then((r) => r.data);
-export const getForumPosts = (status?: string) =>
-  api.get("/referrals/posts", { params: { status } }).then((r) => r.data);
-export const updateForumPost = (id: number, data: Record<string, unknown>) =>
-  api.patch(`/referrals/posts/${id}`, data).then((r) => r.data);
-export const approveForumPost = (id: number) =>
-  api.post(`/referrals/posts/${id}/approve`).then((r) => r.data);
-
-// Automatic post-search quality control
-export const getQcStatus = () => api.get("/jobs/qc/status").then((r) => r.data);
-export const runQc = () => api.post("/jobs/qc/run").then((r) => r.data);
+export type Job = {
+  id: number; title: string; company: string; location: string; source: string; url: string | null;
+  apply_url: string | null; ats: string; lane: string; category: string; job_type: string; is_it: boolean;
+  pay_hourly: number | null; pay_min: number | null; pay_max: number | null; pay_period: string;
+  status: string; filter_reason: string; score: number | null; reasons: string[]; posted_at: string | null;
+  found_at: string | null; applied_at: string | null; applied_via: string; outcome: string;
+  safety_flags: string[]; has_pack: boolean; description?: string; score_detail?: Record<string, unknown>;
+};
+export type QueueItem = {
+  id: number; job: Job; planned_for: string; status: string; mode: string; attempts: number; message: string;
+  has_screenshot: boolean; filled: string[]; unanswered: { label: string; options: string[]; type: string }[];
+};
+export type Pack = {
+  id: number; job: Job; status: string; verdict: string | null; summary: string | null; error: string;
+  created_at: string; has_resume: boolean; has_cover: boolean; ats_ok: boolean | null;
+  fit?: any; resume?: any; cover_letter?: string; review?: any; referral?: any;
+};
+export type Outreach = {
+  id: number; kind: string; platform: string; target: string; target_name: string; subject: string; body: string;
+  status: string; result: string; source_note: string; job_id: number | null; created_at: string; sent_at: string | null;
+};
+export type Reminder = { id: number; job_id: number | null; kind: string; due_at: string; note: string; done: boolean };
+export type Cost = { month_usd: number; budget_usd: number; today_usd: number; by_task: { task: string; calls: number; usd: number }[] };
+export type Today = {
+  profile_ready: boolean; runner_mode: string; target: number; applied_today: number; applied_week: number;
+  interviews_week: number; queue: QueueItem[]; needs_you: QueueItem[]; packs_ready: Pack[]; drafts_waiting: number;
+  inbox_pending: number; reminders: Reminder[]; search: { running: boolean; stage: string; last: any }; cost: Cost;
+};

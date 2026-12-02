@@ -1,21 +1,24 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
-  darkMode: ["class"],
-  content: [
-    "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
-    "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
-    "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
-  ],
+  content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
+      colors: {
+        paper: "#F5F7FA",
+        ink: "#16213A",
+        slate: "#5D667A",
+        line: "#DFE3EA",
+        runway: "#F2B705",
+        go: "#1E9E6A",
+        hold: "#C24E1C",
+        board: "#101A30",
+      },
       fontFamily: {
-        sans: ["var(--font-montserrat)", "system-ui", "sans-serif"],
+        sans: ['"Instrument Sans Variable"', '"Instrument Sans"', "system-ui", "sans-serif"],
+        board: ['"Barlow Condensed"', '"Arial Narrow"', "sans-serif"],
       },
-      borderRadius: {
-        "2xl": "1rem",
-        "3xl": "1.5rem",
-      },
+      maxWidth: { page: "1120px" },
     },
   },
   plugins: [],

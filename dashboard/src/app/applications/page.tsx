@@ -1,244 +1,122 @@
 "use client";
-import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getApplications, updateApplication } from "@/lib/api";
-import { statusBadgeStyle, sourceIcon, safeUrl } from "@/lib/utils";
-import ScoreBadge from "@/components/ScoreBadge";
-import { formatDistanceToNow, format } from "date-fns";
-import { ExternalLink, Bell, LayoutGrid, List } from "lucide-react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
+import { ExternalLink, Image as ImageIcon } from "lucide-react";
+import { Empty, Loading, PageHead, Status, Tabs } from "@/components/ui";
+import { api, type QueueItem } from "@/lib/api";
+import { day, jobType, pay, time } from "@/lib/format";
 
-const STAGES = ["email_sent","applied","interview","offer","rejected"];
-const STAGE_META: Record<string, { label: string; dot: string; card: string }> = {
-  email_sent: { label: "Emailed",   dot: "bg-orange-400",    card: "border-t-orange-600"    },
-  applied:    { label: "Applied",   dot: "bg-emerald-400", card: "border-t-emerald-600" },
-  interview:  { label: "Interview", dot: "bg-amber-400",   card: "border-t-amber-600"   },
-  offer:      { label: "Offer",     dot: "bg-orange-300",    card: "border-t-orange-500"    },
-  rejected:   { label: "Rejected",  dot: "bg-red-500",     card: "border-t-red-700"     },
-};
+type Tab = "today" | "needs" | "history";
 
-export default function ApplicationsPage() {
+function Answers({ item, onDone }: { item: QueueItem; onDone: () => void }) {
+  const [vals, setVals] = useState<Record<string, string>>({});
+  const save = useMutation({
+    mutationFn: () => api.post(`/runner/items/${item.id}/answers`, { answers: vals }),
+    onSuccess: () => { toast.success("Saved to your answers. Retrying in a couple of minutes."); onDone(); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  return (
+    <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+      <p className="text-sm text-slate">Your answers are saved, so LaunchPAD won't ask again.</p>
+      {item.unanswered.map((u) => (
+        <label key={u.label} className="block">
+          <span className="text-sm font-medium">{u.label}</span>
+          {u.options.length > 0 ? (
+            <select className="input mt-1.5" value={vals[u.label] ?? ""} onChange={(e) => setVals({ ...vals, [u.label]: e.target.value })}>
+              <option value="">Choose…</option>
+              {u.options.map((o) => <option key={o}>{o}</option>)}
+            </select>
+          ) : (
+            <input className="input mt-1.5" value={vals[u.label] ?? ""} onChange={(e) => setVals({ ...vals, [u.label]: e.target.value })} />
+          )}
+        </label>
+      ))}
+      <button className="btn-primary" disabled={save.isPending || Object.values(vals).every((v) => !v)}>Save answers and retry</button>
+    </form>
+  );
+}
+
+function ItemRow({ q, open, onToggle }: { q: QueueItem; open: boolean; onToggle: () => void }) {
   const qc = useQueryClient();
-  const [view, setView] = useState<"kanban" | "list">("kanban");
-
-  const { data: appsData, isLoading } = useQuery({
-    queryKey: ["applications"],
-    queryFn: () => getApplications({ limit: 200 }),
-  });
-
-  const updateMut = useMutation({
-    mutationFn: ({ id, data }: { id: number; data: Record<string, unknown> }) =>
-      updateApplication(id, data),
-    onSuccess: () => {
-      toast.success("Updated");
-      qc.invalidateQueries({ queryKey: ["applications"] });
-      qc.invalidateQueries({ queryKey: ["pipeline"] });
+  const refresh = () => { qc.invalidateQueries({ queryKey: ["queue"] }); qc.invalidateQueries({ queryKey: ["today"] }); };
+  const act = useMutation({
+    mutationFn: (path: string) => api.post<{ detail?: string }>(`/runner/items/${q.id}/${path}`),
+    onSuccess: (r, path) => {
+      toast(r.detail ?? ({ run: "Applying now", submitted: "Marked as applied", skip: "Skipped" } as Record<string, string>)[path] ?? "Done");
+      refresh();
     },
+    onError: (e: Error) => toast.error(e.message),
   });
+  const j = q.job;
+  return (
+    <li className="border-b border-line last:border-b-0">
+      <button className="flex w-full items-center gap-4 px-5 py-3.5 text-left hover:bg-paper/60" onClick={onToggle} aria-expanded={open}>
+        <span className="w-14 shrink-0 text-sm tabular-nums text-slate">{q.status === "planned" ? time(q.planned_for) : day(q.planned_for)}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium">{j.title}</span>
+          <span className="block truncate text-sm text-slate">
+            {[j.company, j.location, jobType(j.job_type), pay(j)].filter(Boolean).join(", ")}
+          </span>
+        </span>
+        <Status status={q.status} />
+      </button>
+      {open && (
+        <div className="border-t border-line bg-paper/50 px-5 py-4 sm:pl-[92px]">
+          {q.message && <p className="text-sm">{q.message}</p>}
+          {j.reasons.length > 0 && <p className="mt-1 text-sm text-slate">Why it fits: {j.reasons.join("; ")}</p>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {j.apply_url && <a className="btn-quiet" href={j.apply_url} target="_blank" rel="noreferrer noopener"><ExternalLink size={14} />Job ad</a>}
+            {q.has_screenshot && <a className="btn-quiet" href={`/api/files/screenshot/${q.id}`} target="_blank" rel="noreferrer"><ImageIcon size={14} />Screenshot</a>}
+            {q.status === "planned" && <button className="btn-primary" onClick={() => act.mutate("run")}>Apply now</button>}
+            {q.status === "needs_you" && q.unanswered.length === 0 && (
+              <button className="btn-primary" onClick={() => act.mutate("open")}>Open prefilled form</button>
+            )}
+            {["needs_you", "failed", "filled_dry_run"].includes(q.status) && (
+              <button className="btn-quiet" onClick={() => act.mutate("submitted")}>I submitted it</button>
+            )}
+            {!["applied", "skipped"].includes(q.status) && <button className="btn-ghost" onClick={() => act.mutate("skip")}>Skip</button>}
+          </div>
+          {q.status === "needs_you" && q.unanswered.length > 0 && <Answers item={q} onDone={refresh} />}
+          {q.filled.length > 0 && <p className="mt-3 text-xs text-slate">Filled: {q.filled.join(", ")}</p>}
+        </div>
+      )}
+    </li>
+  );
+}
 
-  const apps = appsData?.applications || [];
-  const byStage = (stage: string) =>
-    apps.filter((a: Record<string, unknown>) => a.status === stage);
+function Inner() {
+  const params = useSearchParams();
+  const [tab, setTab] = useState<Tab>((params.get("tab") as Tab) || "today");
+  const [open, setOpen] = useState<number | null>(Number(params.get("item")) || null);
+  const qc = useQueryClient();
+  const query = tab === "today" ? "?days=1" : tab === "needs" ? "?status=needs_you&days=30" : "?days=30&status=applied,filled_dry_run,failed,skipped";
+  const { data, isLoading } = useQuery({ queryKey: ["queue", tab], queryFn: () => api.get<QueueItem[]>(`/runner/queue${query}`), refetchInterval: 20_000 });
+  const plan = useMutation({
+    mutationFn: () => api.post<{ planned: number; target: number }>("/runner/plan"),
+    onSuccess: (r) => { toast(r.planned ? `Planned ${r.planned} more for today` : "Today's plan is already full, or nothing new qualifies"); qc.invalidateQueries({ queryKey: ["queue"] }); },
+  });
+  const items = (data ?? []).slice().sort((a, b) => tab === "today" ? a.planned_for.localeCompare(b.planned_for) : b.planned_for.localeCompare(a.planned_for));
 
   return (
-    <div className="p-7 max-w-[1400px] mx-auto space-y-5" style={{ background: "#080808", minHeight: "100vh" }}>
-
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Applications</h1>
-          <p className="text-sm mt-0.5" style={{ color: "#666" }}>{apps.length} tracked applications</p>
-        </div>
-        <div className="flex gap-1 p-1 rounded-xl" style={{ background: "#111", border: "1px solid #1e1e1e" }}>
-          <button
-            type="button"
-            onClick={() => setView("kanban")}
-            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg font-medium transition"
-            style={view === "kanban"
-              ? { background: "#1e1e1e", color: "#fff" }
-              : { color: "#555" }}
-          >
-            <LayoutGrid className="w-3.5 h-3.5" /> Kanban
-          </button>
-          <button
-            type="button"
-            onClick={() => setView("list")}
-            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg font-medium transition"
-            style={view === "list"
-              ? { background: "#1e1e1e", color: "#fff" }
-              : { color: "#555" }}
-          >
-            <List className="w-3.5 h-3.5" /> List
-          </button>
-        </div>
-      </div>
-
-      {isLoading ? (
-        <div className="text-center text-sm py-20" style={{ color: "#555" }}>Loading…</div>
-      ) : view === "kanban" ? (
-
-        /* ── Kanban ── */
-        <div className="flex gap-4 overflow-x-auto pb-2">
-          {STAGES.map((stage) => {
-            const meta = STAGE_META[stage];
-            const stageApps = byStage(stage);
-            const dotColors: Record<string, string> = {
-              email_sent: "#f97316", applied: "#22c55e", interview: "#eab308",
-              offer: "#86efac", rejected: "#ef4444",
-            };
-            const accentColor = dotColors[stage] || "#555";
-            return (
-              <div key={stage} className="w-64 flex-shrink-0">
-                <div className="flex items-center gap-2 mb-2 px-1">
-                  <span className="w-2 h-2 rounded-full" style={{ background: accentColor }} />
-                  <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: "#666" }}>
-                    {meta.label}
-                  </p>
-                  <span className="ml-auto text-xs" style={{ color: "#444" }}>{stageApps.length}</span>
-                </div>
-                <div className="space-y-2 min-h-32">
-                  {stageApps.map((app: Record<string, unknown>) => {
-                    const job = app.job as Record<string, unknown>;
-                    return (
-                      <div
-                        key={String(app.id)}
-                        className="rounded-2xl p-3.5 transition"
-                        style={{ background: "#111", border: "1px solid #1e1e1e" }}
-                        onMouseEnter={e => (e.currentTarget.style.background = "#161616")}
-                        onMouseLeave={e => (e.currentTarget.style.background = "#111")}
-                      >
-                        <div className="flex items-start justify-between gap-2 mb-2">
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium text-white truncate">
-                              {String(job?.title || "—")}
-                            </p>
-                            <p className="text-xs truncate" style={{ color: "#666" }}>{String(job?.company || "")}</p>
-                          </div>
-                          {Boolean(job?.url) && (
-                            <a
-                              href={safeUrl(job.url)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="shrink-0 transition"
-                              style={{ color: "#444" }}
-                              onMouseEnter={e => (e.currentTarget.style.color = "#f97316")}
-                              onMouseLeave={e => (e.currentTarget.style.color = "#444")}
-                            >
-                              <ExternalLink className="w-3 h-3" />
-                            </a>
-                          )}
-                        </div>
-                        {job?.match_score != null && (
-                          <ScoreBadge score={Number(job.match_score)} />
-                        )}
-                        {Boolean(app.applied_at) && (
-                          <p className="text-xs mt-2" style={{ color: "#555" }}>
-                            Applied {formatDistanceToNow(new Date(String(app.applied_at)), { addSuffix: true })}
-                          </p>
-                        )}
-                        {Boolean(app.follow_up_at) && new Date(String(app.follow_up_at)) <= new Date() && (
-                          <div className="flex items-center gap-1 text-xs mt-1.5" style={{ color: "#f59e0b" }}>
-                            <Bell className="w-3 h-3" /> Follow up due
-                          </div>
-                        )}
-                        <select
-                          className="mt-3 w-full text-xs rounded-lg px-2 py-1.5 outline-none cursor-pointer transition"
-                          style={{ background: "#1a1a1a", border: "1px solid #2a2a2a", color: "#ccc" }}
-                          value={String(app.status)}
-                          onChange={(e) => updateMut.mutate({ id: Number(app.id), data: { status: e.target.value } })}
-                        >
-                          {STAGES.map((s) => (
-                            <option key={s} value={s}>{s.replace(/_/g, " ")}</option>
-                          ))}
-                        </select>
-                      </div>
-                    );
-                  })}
-                  {stageApps.length === 0 && (
-                    <div className="rounded-xl h-16 flex items-center justify-center" style={{ border: "1px dashed #2a2a2a" }}>
-                      <p className="text-xs" style={{ color: "#333" }}>Empty</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
+    <div>
+      <PageHead title="Applications"
+        action={<button className="btn-quiet" onClick={() => plan.mutate()} disabled={plan.isPending}>Top up today's plan</button>}>
+        The Runner applies to part-time, casual and IT volunteer roles for you, spread across the day, at most
+        one a day and three a week per company. Anything it can't finish lands under Waiting for you.
+      </PageHead>
+      <Tabs value={tab} onChange={(v) => { setTab(v); setOpen(null); }}
+        tabs={[{ value: "today", label: "Today" }, { value: "needs", label: "Waiting for you" }, { value: "history", label: "Last 30 days" }]} />
+      {isLoading ? <Loading /> : items.length === 0 ? (
+        <Empty>{tab === "needs" ? "Nothing is waiting for you." : tab === "today" ? "Nothing planned today yet. Plans fill after each search." : "No applications in the last 30 days."}</Empty>
       ) : (
-
-        /* ── List ── */
-        <div className="rounded-2xl overflow-hidden" style={{ background: "#111", border: "1px solid #1e1e1e" }}>
-          <table className="w-full text-sm">
-            <thead>
-              <tr style={{ borderBottom: "1px solid #1e1e1e" }}>
-                {["Job", "Source", "Match", "Applied", "Follow Up", "Status"].map(h => (
-                  <th key={h} className="text-left px-5 py-3 text-[10px] font-bold uppercase tracking-widest" style={{ color: "#666" }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {apps.map((app: Record<string, unknown>) => {
-                const job = app.job as Record<string, unknown>;
-                return (
-                  <tr
-                    key={String(app.id)}
-                    className="transition-colors"
-                    style={{ borderBottom: "1px solid #1a1a1a" }}
-                    onMouseEnter={e => (e.currentTarget.style.background = "#161616")}
-                    onMouseLeave={e => (e.currentTarget.style.background = "")}
-                  >
-                    <td className="px-5 py-3.5">
-                      <p className="font-semibold text-white">{String(job?.title || "—")}</p>
-                      <p className="text-xs mt-0.5" style={{ color: "#666" }}>{String(job?.company || "")}</p>
-                    </td>
-                    <td className="px-4 py-3.5 text-xs" style={{ color: "#555" }}>
-                      {sourceIcon(String(job?.source || ""))} {String(job?.source || "")}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <ScoreBadge score={job?.match_score != null ? Number(job.match_score) : null} />
-                    </td>
-                    <td className="px-4 py-3.5 text-xs" style={{ color: "#555" }}>
-                      {Boolean(app.applied_at)
-                        ? format(new Date(String(app.applied_at)), "dd MMM yyyy")
-                        : "—"}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      {Boolean(app.follow_up_at) ? (
-                        <span className="text-xs" style={{
-                          color: new Date(String(app.follow_up_at)) <= new Date() ? "#f59e0b" : "#555",
-                          fontWeight: new Date(String(app.follow_up_at)) <= new Date() ? 600 : 400,
-                        }}>
-                          {format(new Date(String(app.follow_up_at)), "dd MMM")}
-                        </span>
-                      ) : <span style={{ color: "#333" }}>—</span>}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <select
-                        className="text-xs font-medium px-2.5 py-1 rounded-full border-0 cursor-pointer outline-none"
-                        style={statusBadgeStyle(String(app.status))}
-                        value={String(app.status)}
-                        onChange={(e) => updateMut.mutate({ id: Number(app.id), data: { status: e.target.value } })}
-                      >
-                        {STAGES.map((s) => (
-                          <option key={s} value={s}>{s.replace(/_/g, " ")}</option>
-                        ))}
-                      </select>
-                    </td>
-                  </tr>
-                );
-              })}
-              {apps.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="py-16 text-center text-sm" style={{ color: "#444" }}>
-                    No applications yet
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        <ul className="panel">{items.map((q) => <ItemRow key={q.id} q={q} open={open === q.id} onToggle={() => setOpen(open === q.id ? null : q.id)} />)}</ul>
       )}
     </div>
   );
+}
+
+export default function ApplicationsPage() {
+  return <Suspense fallback={<Loading />}><Inner /></Suspense>;
 }
