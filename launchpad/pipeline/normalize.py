@@ -135,10 +135,9 @@ def _has_phrase(text: str, phrase: str) -> bool:
 
 def classify(title: str, prefs: dict, description: str = "") -> tuple[str, str, bool]:
     """Return (category_key, lane, is_it). Title decides; '' if nothing matches."""
+    from launchpad.pipeline.prefs import enabled_categories
     t = norm_text(title)
-    for cat in prefs["categories"]:
-        if not cat.get("enabled", True):
-            continue
+    for cat in enabled_categories(prefs):          # enabled groups whose lane is switched on; first match wins
         if any(_has_phrase(t, phrase) for phrase in cat.get("titles", [])):
             return cat["key"], cat["lane"], cat["lane"] == "coach"
     return "", "", False

@@ -29,11 +29,8 @@ const GROUPS = [
 ];
 
 export function Logo() {
-  return (
-    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-purple">
-      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M12 2l7 12h-5v8h-4v-8H5z" /></svg>
-    </span>
-  );
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src="/logo.png" alt="" width={32} height={32} className="h-8 w-8 shrink-0" />;
 }
 
 function Links({ onPick }: { onPick?: () => void }) {

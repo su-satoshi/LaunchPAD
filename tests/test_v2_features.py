@@ -186,3 +186,12 @@ def test_interview_session_scores_answers(db, client, fake_ai):
     s = client.post(f"/api/interview/sessions/{s['id']}/answer", json={"answer": "I'm finishing my Master's"}).json()
     assert s["turns"][0]["score"] == 4 and s["score"] == 4 and len(s["turns"]) == 2
     assert db.query(InterviewSession).count() == 1
+
+
+def test_switched_off_lane_does_not_claim_jobs(db):
+    from launchpad.pipeline.normalize import classify
+    prefs = get_prefs(db)
+    assert classify("SOC Analyst (Graduate)", prefs)[0] == "cyber"
+    prefs["lanes"]["coach"] = False
+    assert classify("SOC Analyst (Graduate)", prefs) == ("", "", False)
+    assert classify("Casual Night Fill", prefs)[0] == "supermarket"

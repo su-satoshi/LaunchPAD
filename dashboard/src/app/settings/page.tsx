@@ -3,7 +3,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { Check, Circle, Loader2, Plus, Rocket, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, Circle, Loader2, Plus, Rocket, Trash2, X } from "lucide-react";
 import clsx from "clsx";
 import { Field, Loading, PageHead, Section, Tabs, Toggle } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -160,6 +160,82 @@ function Num({ label, value, onChange, hint, step = 1 }: { label: string; value:
   return <Field label={label} hint={hint}><input type="number" step={step} className="input w-32" value={value} onChange={(e) => onChange(Number(e.target.value))} /></Field>;
 }
 
+// Editable list of short phrases (job titles, search terms, places)
+function Chips({ value, onChange, placeholder, lower }: { value: string[]; onChange: (v: string[]) => void; placeholder: string; lower?: boolean }) {
+  const [add, setAdd] = useState("");
+  const push = () => {
+    const parts = add.split(",").map((x) => (lower ? x.trim().toLowerCase() : x.trim())).filter((x) => x && !value.includes(x));
+    if (parts.length) onChange([...value, ...parts]);
+    setAdd("");
+  };
+  return (
+    <div>
+      <ul className="flex flex-wrap gap-1.5">
+        {value.map((v) => (
+          <li key={v} className="flex items-center gap-1 rounded-full border border-tintline bg-tint py-0.5 pl-3 pr-1 text-sm text-purpledark">{v}
+            <button type="button" className="rounded-full p-0.5 hover:bg-white" onClick={() => onChange(value.filter((x) => x !== v))} aria-label={`Remove ${v}`}><X size={12} /></button></li>
+        ))}
+        {value.length === 0 && <li className="text-sm text-muted">None yet</li>}
+      </ul>
+      <div className="mt-2 flex gap-2">
+        <input className="input max-w-sm" placeholder={placeholder} value={add} onChange={(e) => setAdd(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); push(); } }} />
+        <button type="button" className="btn-quiet" onClick={push}><Plus size={14} />Add</button>
+      </div>
+    </div>
+  );
+}
+
+const VARIANTS: [string, string][] = [["it", "IT and security"], ["retail", "Customer-facing"], ["warehouse", "Warehouse"], ["design", "Design"], ["annotation", "Data and AI"]];
+
+function newGroup(cats: any[]) {
+  let n = cats.length + 1;
+  while (cats.some((c) => c.key === `custom_${n}`)) n++;
+  return { key: `custom_${n}`, label: "New group", lane: "runner", enabled: true, variant: "retail", titles: [], queries: [], _open: true };
+}
+
+function Group({ c, onChange, onRemove }: { c: any; onChange: (c: any) => void; onRemove: () => void }) {
+  const [open, setOpen] = useState(!!c._open);
+  const set = (k: string, v: any) => onChange({ ...c, [k]: v });
+  return (
+    <li className="border-b border-line last:border-b-0">
+      <div className="flex items-center gap-4 px-5 py-3.5">
+        <Toggle on={c.enabled} onChange={(v) => set("enabled", v)} label={`Look for ${c.label}`} />
+        <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
+          <p className="font-medium">{c.label}</p>
+          <p className="truncate text-sm text-muted">{c.titles.length} job titles, {c.queries.length} searches</p>
+        </button>
+        <span className={clsx("chip", c.lane === "runner" ? "border-ink bg-ink text-white" : "border-tintline bg-tint text-purpledark")}>
+          {c.lane === "runner" ? "Applied for you" : "You apply"}</span>
+        <button type="button" className="btn-ghost px-2" onClick={() => setOpen(!open)} aria-label={open ? "Close" : "Open"}>
+          <ChevronDown size={16} className={clsx("transition-transform", open && "rotate-180")} /></button>
+      </div>
+      {open && (
+        <div className="grid gap-5 border-t border-line bg-raised/50 px-5 py-5">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label="Name"><input className="input" value={c.label} onChange={(e) => set("label", e.target.value)} /></Field>
+            <Field label="Who applies">
+              <select className="input" value={c.lane} onChange={(e) => set("lane", e.target.value)}>
+                <option value="runner">Applied for you (Auto-apply)</option><option value="coach">You apply (IT jobs)</option>
+              </select></Field>
+            <Field label="Resume to send">
+              <select className="input" value={c.variant ?? "retail"} onChange={(e) => set("variant", e.target.value)}>
+                {VARIANTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select></Field>
+          </div>
+          <Field label="Job titles it matches" hint="A job joins this group when its title contains one of these. Be specific: 'night fill' rather than 'night'.">
+            <Chips value={c.titles} onChange={(v) => set("titles", v)} placeholder="e.g. stock replenishment, night fill" lower />
+          </Field>
+          <Field label="Searches typed into job sites" hint="What LaunchPAD searches Seek, LinkedIn, Indeed and the rest for. Each search runs on every site, so 3 to 8 is plenty.">
+            <Chips value={c.queries} onChange={(v) => set("queries", v)} placeholder="e.g. casual night fill" />
+          </Field>
+          <div><button type="button" className="btn-ghost text-bad" onClick={() => { if (window.confirm(`Remove ${c.label}?`)) onRemove(); }}><Trash2 size={14} />Remove group</button></div>
+        </div>
+      )}
+    </li>
+  );
+}
+
 function Places({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
   const [add, setAdd] = useState("");
   const push = () => { const v = add.trim().toLowerCase(); if (v && !value.includes(v)) onChange([...value, v]); setAdd(""); };
@@ -185,7 +261,7 @@ function PreferencesTab() {
   const { data } = useQuery({ queryKey: ["prefs"], queryFn: () => api.get<any>("/settings/preferences") });
   const [p, setP] = useState<any>(null);
   useEffect(() => { if (data) setP(data); }, [data]);
-  const save = useMutation({ mutationFn: () => api.put("/settings/preferences", p),
+  const save = useMutation({ mutationFn: () => api.put("/settings/preferences", { ...p, categories: p.categories.map(({ _open, ...c }: any) => c) }),
     onSuccess: () => { toast.success("Preferences saved"); qc.invalidateQueries({ queryKey: ["prefs"] }); }, onError: (e: Error) => toast.error(e.message) });
   if (!p) return <Loading />;
   const upd = (path: string[], v: any) => {
@@ -210,14 +286,13 @@ function PreferencesTab() {
         </div>
       </Section>
 
-      <Section title="What to look for" note="LaunchPAD applies to most kinds of work for you. For IT jobs it prepares everything and you apply.">
+      <Section title="What to look for" note="Open a group to see exactly which job titles it matches and what it searches for. Add your own roles or a whole new group."
+        action={<button className="btn-quiet" onClick={() => setP({ ...p, categories: [...p.categories, newGroup(p.categories)] })}><Plus size={14} />Add a group</button>}>
         <ul className="panel">{p.categories.map((c: any, i: number) => (
-          <li key={c.key} className="row">
-            <input type="checkbox" className="h-4 w-4 accent-[#6C2BD9]" checked={c.enabled} onChange={(e) => upd(["categories", String(i), "enabled"], e.target.checked)} aria-label={c.label} />
-            <div className="min-w-0 flex-1"><p className="font-medium">{c.label}</p>
-              <p className="truncate text-sm text-muted">Searches: {c.queries.join(", ")}</p></div>
-            <span className="text-sm text-muted">{c.lane === "runner" ? "Applied for you" : "You apply"}</span>
-          </li>))}</ul>
+          <Group key={c.key} c={c} onChange={(next) => { const cats = [...p.categories]; cats[i] = next; setP({ ...p, categories: cats }); }}
+            onRemove={() => setP({ ...p, categories: p.categories.filter((_: any, j: number) => j !== i) })} />
+        ))}</ul>
+        <p className="mt-2 text-xs text-muted">Changes apply from the next search. Press Save preferences at the bottom.</p>
       </Section>
 
       <Section title="Where" note="Jobs outside these places are left out (remote roles too, unless you include them).">

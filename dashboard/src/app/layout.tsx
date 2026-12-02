@@ -6,7 +6,7 @@ import Nav from "@/components/Nav";
 export const metadata: Metadata = {
   title: "LaunchPAD",
   description: "Your job search, paced across the day",
-  icons: { icon: "/icon.svg" },
+  icons: { icon: "/icon.png", apple: "/apple-touch-icon.png" },
 };
 export const viewport: Viewport = { themeColor: "#0C0B10" };
 
