@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import clsx from "clsx";
 import { ArrowUpRight, RefreshCw } from "lucide-react";
-import LaunchWindow, { LEGEND } from "@/components/LaunchWindow";
+import TodayStrip from "@/components/TodayStrip";
 import { Bar, Loading, Stat, Toggle } from "@/components/ui";
 import { api, type Dashboard, type Today } from "@/lib/api";
 import { day, time } from "@/lib/format";
@@ -65,8 +65,7 @@ export default function DashboardPage() {
               {d.today.planned ? <>{d.today.sent} sent, {d.today.planned - d.today.sent} to go</> : "Nothing planned yet today"}
             </h1>
             <p className="mt-2 text-[15px] text-white/65">
-              {lanes.runner ? `${d.today.planned} of ${d.today.target} auto-applications planned for today.` : "Auto-apply is off."}
-              {d.today.next_at && ` Next at ${time(d.today.next_at)}: ${d.today.next_job}.`}
+              {lanes.runner ? `${d.today.planned} of ${d.today.target} auto-applications planned today, spread from 8am to 8pm.` : "Auto-apply is off."}
             </p>
           </div>
           <div className="flex flex-col gap-2.5">
@@ -79,12 +78,7 @@ export default function DashboardPage() {
           </div>
         </div>
         {lanes.runner && t && t.queue.length > 0 && (
-          <div className="mt-8">
-            <LaunchWindow items={t.queue} />
-            <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-white/55">
-              {LEGEND.map(([l, c]) => <li key={l} className="flex items-center gap-1.5"><span className={clsx("h-2.5 w-2.5 rounded-full", c)} />{l}</li>)}
-            </ul>
-          </div>
+          <div className="mt-7"><TodayStrip items={t.queue} /></div>
         )}
         <div className="mt-6 flex flex-wrap gap-2.5">
           <button className="btn bg-purple text-white hover:bg-[#7C3AED]" onClick={() => search.mutate()} disabled={t?.search.running || search.isPending}>
