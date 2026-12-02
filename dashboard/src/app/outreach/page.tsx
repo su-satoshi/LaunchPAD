@@ -80,10 +80,9 @@ export default function OutreachPage() {
   });
   return (
     <div className="max-w-3xl">
-      <PageHead title="Outreach">
-        Emails to employers, posts asking for referrals, and replies to hiring threads. Everything starts as a
-        draft and goes out only when you approve it. Emails are capped each day, and each community gets at most one
-        post every few weeks.
+      <PageHead title="Messages">
+        Emails to employers, posts asking for referrals, and replies to people who are hiring. Nothing is sent
+        until you approve it.
       </PageHead>
       <Section title="Ask for referrals" className="mt-0">
         <div className="panel flex flex-wrap items-end gap-3 p-5">

@@ -58,12 +58,12 @@ export default function PrepPage() {
   const { data, isLoading, error } = useQuery({ queryKey: ["prep", jobId], queryFn: () => api.get<{ job: Job; content: any }>(`/prep/${jobId}`), retry: false,
     refetchInterval: (q) => (q.state.error ? 8000 : false) });
   if (isLoading) return <Loading />;
-  if (error || !data) return <Empty>Your prep pack is being prepared. This page updates when it's ready.</Empty>;
+  if (error || !data) return <Empty>Your interview notes are being prepared. This page updates when they're ready.</Empty>;
   const c = data.content;
   return (
     <div className="max-w-3xl">
-      <Link href="/inbox" className="text-sm text-muted hover:text-fg">Inbox</Link>
-      <h1 className="h1 mt-2">Interview prep: {data.job.title}</h1>
+      <Link href="/inbox" className="text-sm text-muted hover:text-fg">Email</Link>
+      <h1 className="h1 mt-2">Interview notes: {data.job.title}</h1>
       <p className="mt-1.5 text-[15px] text-muted">{data.job.company}</p>
       {c.overview && <p className="mt-5 leading-relaxed">{c.overview}</p>}
       {c.rounds?.length > 0 && <Section title="What to expect">
@@ -88,7 +88,7 @@ export default function PrepPage() {
             </dl></li>))}</ul></Section>}
       {c.questions_to_ask?.length > 0 && <Section title="Questions to ask them">
         <ul className="list-disc space-y-1 pl-5">{c.questions_to_ask.map((q: string) => <li key={q}>{q}</li>)}</ul></Section>}
-      <Section title="Practice"><Mock jobId={jobId} /></Section>
+      <Section title="Practice interview"><Mock jobId={jobId} /></Section>
     </div>
   );
 }

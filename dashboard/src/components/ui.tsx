@@ -6,8 +6,8 @@ const STATUS: Record<string, { label: string; tone: "go" | "hold" | "wait" | "id
   planned: { label: "Scheduled", tone: "wait" },
   running: { label: "Applying now", tone: "runway" },
   applied: { label: "Applied", tone: "go" },
-  filled_dry_run: { label: "Filled (practice)", tone: "idle" },
-  needs_you: { label: "Needs you", tone: "hold" },
+  filled_dry_run: { label: "Filled, not sent (test)", tone: "idle" },
+  needs_you: { label: "Waiting for you", tone: "hold" },
   failed: { label: "Didn't go through", tone: "hold" },
   skipped: { label: "Skipped", tone: "idle" },
   cancelled: { label: "Returned to pool", tone: "idle" },
@@ -29,7 +29,7 @@ const TONE = {
   hold: "bg-bad",
   wait: "bg-muted/60",
   idle: "bg-line",
-  runway: "bg-solar",
+  runway: "bg-citrine",
 };
 
 export function Status({ status }: { status: string }) {
@@ -88,7 +88,7 @@ export function Tabs<T extends string>({ value, onChange, tabs }: {
       {tabs.map((t) => (
         <button key={t.value} role="tab" aria-selected={value === t.value} onClick={() => onChange(t.value)}
           className={clsx("-mb-px border-b-2 px-3 pb-2.5 pt-1 text-sm transition-colors",
-            value === t.value ? "border-solar font-medium text-fg" : "border-transparent text-muted hover:text-fg")}>
+            value === t.value ? "border-citrine font-medium text-fg" : "border-transparent text-muted hover:text-fg")}>
           {t.label}
           {t.count !== undefined && <span className="ml-1.5 text-muted">{t.count}</span>}
         </button>

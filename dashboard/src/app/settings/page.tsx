@@ -68,7 +68,7 @@ function ProfileTab() {
           value={m.writing_sample ?? ""} onChange={(e) => set("writing_sample", e.target.value)} />
       </Section>
 
-      <Section title="Answers to application questions" note="The Runner uses these for form questions. Anything it can't answer here, it asks you, then saves your reply.">
+      <Section title="Answers to application questions" note="LaunchPAD uses these to fill in application forms. Anything it can't answer here, it asks you, then saves your reply.">
         <ul className="panel">
           {answers.map(([q, a], i) => (
             <li key={i} className="row items-start">
@@ -117,13 +117,13 @@ function PreferencesTab() {
 
   return (
     <div className="max-w-3xl">
-      <Section title="What to look for" className="mt-0" note="Each kind of work goes to a lane: the Runner applies for you, the Coach prepares IT roles for you to review.">
+      <Section title="What to look for" className="mt-0" note="LaunchPAD applies to most kinds of work for you. For IT jobs it prepares everything and you apply.">
         <ul className="panel">{p.categories.map((c: any, i: number) => (
           <li key={c.key} className="row">
-            <input type="checkbox" className="h-4 w-4 accent-[#FFB547]" checked={c.enabled} onChange={(e) => upd(["categories", String(i), "enabled"], e.target.checked)} aria-label={c.label} />
+            <input type="checkbox" className="h-4 w-4 accent-[#E9D24C]" checked={c.enabled} onChange={(e) => upd(["categories", String(i), "enabled"], e.target.checked)} aria-label={c.label} />
             <div className="min-w-0 flex-1"><p className="font-medium">{c.label}</p>
               <p className="truncate text-sm text-muted">Searches: {c.queries.join(", ")}</p></div>
-            <span className="text-sm text-muted">{c.lane === "runner" ? "Runner applies" : "Coach prepares"}</span>
+            <span className="text-sm text-muted">{c.lane === "runner" ? "Applied for you" : "You apply"}</span>
           </li>))}</ul>
       </Section>
 
@@ -131,15 +131,15 @@ function PreferencesTab() {
         <div className="panel grid gap-5 p-5 sm:grid-cols-2">
           <Field label="Places" hint="Comma separated"><input className="input" value={p.locations.join(", ")} onChange={(e) => upd(["locations"], list(e.target.value))} /></Field>
           <Num label="Minimum pay for non-IT roles ($/hr)" value={p.pay.min_hourly_non_it} step={0.5} onChange={(n) => upd(["pay", "min_hourly_non_it"], n)} hint="IT roles and volunteering have no pay rule" />
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#FFB547]" checked={p.pay.casual_unknown_pay_ok} onChange={(e) => upd(["pay", "casual_unknown_pay_ok"], e.target.checked)} />Keep casual roles that don't state pay (award casual rates clear $30/hr)</label>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#FFB547]" checked={p.remote_ok} onChange={(e) => upd(["remote_ok"], e.target.checked)} />Include remote roles</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#E9D24C]" checked={p.pay.casual_unknown_pay_ok} onChange={(e) => upd(["pay", "casual_unknown_pay_ok"], e.target.checked)} />Keep casual roles that don't state pay (award casual rates clear $30/hr)</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#E9D24C]" checked={p.remote_ok} onChange={(e) => upd(["remote_ok"], e.target.checked)} />Include remote roles</label>
           <div className="sm:col-span-2"><Field label="Never apply when the ad mentions" hint="Comma separated"><input className="input" value={p.exclude_keywords.join(", ")} onChange={(e) => upd(["exclude_keywords"], list(e.target.value))} /></Field></div>
         </div>
       </Section>
 
-      <Section title="Runner pace" note="Applications go out spread through your window, never in a burst.">
+      <Section title="How fast to apply" note="Applications go out spread through your window, never in a burst.">
         <div className="panel grid gap-5 p-5 sm:grid-cols-3">
-          <Num label="Daily target" value={p.runner.daily_target} onChange={(n) => upd(["runner", "daily_target"], n)} />
+          <Num label="Applications per day" value={p.runner.daily_target} onChange={(n) => upd(["runner", "daily_target"], n)} />
           <Num label="Start hour" value={p.runner.window_start} onChange={(n) => upd(["runner", "window_start"], n)} />
           <Num label="End hour" value={p.runner.window_end} onChange={(n) => upd(["runner", "window_end"], n)} />
           <Num label="Per company, per week" value={p.runner.company_weekly_cap} onChange={(n) => upd(["runner", "company_weekly_cap"], n)} />
@@ -147,13 +147,13 @@ function PreferencesTab() {
           <Num label="Forms for you, per day" value={p.runner.max_assisted_per_day} onChange={(n) => upd(["runner", "max_assisted_per_day"], n)} hint="LinkedIn, Seek, Workday" />
           <Num label="Minimum fit (0 to 1)" value={p.runner.min_score} step={0.05} onChange={(n) => upd(["runner", "min_score"], n)} />
           <Num label="Ignore ads older than (days)" value={p.runner.max_job_age_days} onChange={(n) => upd(["runner", "max_job_age_days"], n)} />
-          <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" className="h-4 w-4 accent-[#FFB547]" checked={p.runner.adaptive} onChange={(e) => upd(["runner", "adaptive"], e.target.checked)} />Adjust the target weekly from results</label>
+          <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" className="h-4 w-4 accent-[#E9D24C]" checked={p.runner.adaptive} onChange={(e) => upd(["runner", "adaptive"], e.target.checked)} />Adjust the target weekly from results</label>
         </div>
       </Section>
 
-      <Section title="IT coach">
+      <Section title="IT jobs">
         <div className="panel grid gap-5 p-5 sm:grid-cols-3">
-          <Num label="Packs per day" value={p.coach.daily_packs} onChange={(n) => upd(["coach", "daily_packs"], n)} />
+          <Num label="IT jobs prepared per day" value={p.coach.daily_packs} onChange={(n) => upd(["coach", "daily_packs"], n)} />
           <Num label="Minimum fit (0 to 1)" value={p.coach.min_score} step={0.05} onChange={(n) => upd(["coach", "min_score"], n)} />
           <Num label="Most years of experience asked" value={p.coach.max_years_required} onChange={(n) => upd(["coach", "max_years_required"], n)} />
           <div className="sm:col-span-3"><Field label="Subreddits for referral posts and hiring threads" hint="Comma separated, without r/">
@@ -166,7 +166,7 @@ function PreferencesTab() {
 }
 
 // ── Sources ─────────────────────────────────────────────────────────────────
-const MODE_HELP: Record<string, string> = { auto: "Runner applies", assisted: "You press Submit", search: "Find only", off: "Off" };
+const MODE_HELP: Record<string, string> = { auto: "Apply for me", assisted: "You press Submit", search: "Find only", off: "Off" };
 
 function SourcesTab() {
   const qc = useQueryClient();
@@ -187,7 +187,7 @@ function SourcesTab() {
       <Section title="Where LaunchPAD looks" className="mt-0" note="LinkedIn, Seek and Indeed don't allow automated applying, so the most they can be is 'You press Submit'.">
         <ul className="panel">{boards.map((d) => (
           <li key={d.id} className="row flex-wrap">
-            <input type="checkbox" className="h-4 w-4 accent-[#FFB547]" checked={d.enabled} onChange={(e) => upd.mutate([d.id, { enabled: e.target.checked }])} aria-label={`Use ${d.name}`} />
+            <input type="checkbox" className="h-4 w-4 accent-[#E9D24C]" checked={d.enabled} onChange={(e) => upd.mutate([d.id, { enabled: e.target.checked }])} aria-label={`Use ${d.name}`} />
             <div className="min-w-0 flex-1">
               <p className="font-medium">{d.name}</p>
               <p className="truncate text-sm text-muted">{d.notes || d.kind}{d.last_run_at && `, ${d.last_count} new ${ago(d.last_run_at)}`}</p>
@@ -234,14 +234,14 @@ function ConnectionsTab() {
   const live = s.runner_mode === "live";
   return (
     <div className="max-w-3xl">
-      <Section title="Runner mode" className="mt-0">
+      <Section title="Test or live" className="mt-0">
         <div className="panel flex flex-wrap items-center justify-between gap-4 p-5">
           <div className="max-w-md text-sm">
-            <p className="font-medium">{live ? "Live: the Runner submits applications" : "Practice: the Runner fills forms but never presses Submit"}</p>
-            <p className="mt-1 text-muted">{live ? "Switch back to practice any time." : "Check a few practice screenshots in Applications, then go live."}</p>
+            <p className="font-medium">{live ? "Live: applications are sent" : "Test mode: forms are filled but not sent"}</p>
+            <p className="mt-1 text-muted">{live ? "Switch back to test mode any time." : "Check a few screenshots in Auto-apply, then go live."}</p>
           </div>
           <button className={live ? "btn-quiet" : "btn-primary"} onClick={() => mode.mutate(live ? "dry_run" : "live")}>
-            {live ? "Switch to practice" : "Go live"}
+            {live ? "Switch to test mode" : "Go live"}
           </button>
         </div>
       </Section>

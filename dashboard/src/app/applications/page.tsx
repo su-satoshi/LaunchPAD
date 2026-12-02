@@ -101,10 +101,10 @@ function Inner() {
 
   return (
     <div>
-      <PageHead title="Applications"
+      <PageHead title="Auto-apply"
         action={<button className="btn-quiet" onClick={() => plan.mutate()} disabled={plan.isPending}>Top up today's plan</button>}>
-        The Runner applies to part-time, casual and IT volunteer roles for you, spread across the day, at most
-        one a day and three a week per company. Anything it can't finish lands under Waiting for you.
+        LaunchPAD applies to part-time, casual and IT volunteer jobs for you, spread through the day. At most one
+        a day and three a week per company. Anything it can't finish shows under Waiting for you.
       </PageHead>
       <Tabs value={tab} onChange={(v) => { setTab(v); setOpen(null); }}
         tabs={[{ value: "today", label: "Today" }, { value: "needs", label: "Waiting for you" }, { value: "history", label: "Last 30 days" }]} />

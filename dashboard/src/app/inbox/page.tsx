@@ -25,7 +25,7 @@ export default function InboxPage() {
 
   return (
     <div className="max-w-3xl">
-      <PageHead title="Inbox" action={status?.gmail_connected && <button className="btn-quiet" onClick={() => sync.mutate()} disabled={sync.isPending}>Check Gmail now</button>}>
+      <PageHead title="Email" action={status?.gmail_connected && <button className="btn-quiet" onClick={() => sync.mutate()} disabled={sync.isPending}>Check Gmail now</button>}>
         LaunchPAD reads job emails, works out what they mean, and suggests updates to your applications. Nothing
         changes until you accept. Interview invites also start an interview prep pack.
         {data?.last_sync && ` Last checked ${ago(data.last_sync)}.`}
@@ -33,7 +33,7 @@ export default function InboxPage() {
       {status && !status.gmail_connected && (
         <Empty action={<Link className="btn-primary" href="/settings?tab=connections">Connect Gmail</Link>}>Gmail isn't connected yet.</Empty>
       )}
-      <Section title="Suggested updates" className="mt-0">
+      <Section title="Job emails to check" className="mt-0">
         {isLoading ? <Loading /> : pending.length === 0 ? <Empty>No updates to review.</Empty> : (
           <ul className="panel">{pending.map((i) => (
             <li key={i.id} className="row items-start">
@@ -62,8 +62,8 @@ export default function InboxPage() {
           </ul>
         )}
       </Section>
-      <Section title="Interview prep">
-        {!preps?.length ? <Empty>Prep packs appear here when an interview or assessment comes in, or when you ask for one from an IT pack.</Empty> : (
+      <Section title="Interview notes">
+        {!preps?.length ? <Empty>Interview notes appear here when an interview invite arrives, or when you ask for them on an IT job.</Empty> : (
           <ul className="panel">{preps.map((p) => (
             <li key={p.id} className="row">
               <div className="min-w-0 flex-1"><Link href={`/inbox/prep/${p.job.id}`} className="font-medium hover:underline">{p.job.title}</Link>

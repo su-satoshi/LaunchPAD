@@ -16,18 +16,18 @@ export default function CoachPage() {
   const { data, isLoading } = useQuery({ queryKey: ["packs", tab], queryFn: () => api.get<Pack[]>(`/packs?status=${Q[tab]}`), refetchInterval: 15_000 });
   const build = useMutation({
     mutationFn: () => api.post("/packs/build-today"),
-    onSuccess: () => { toast("Preparing today's packs. They appear here as each one finishes."); setTimeout(() => qc.invalidateQueries({ queryKey: ["packs"] }), 4000); },
+    onSuccess: () => { toast("Preparing today's IT jobs. Each one appears here when it's ready."); setTimeout(() => qc.invalidateQueries({ queryKey: ["packs"] }), 4000); },
   });
   return (
     <div>
-      <PageHead title="IT coach" action={<button className="btn-quiet" onClick={() => build.mutate()} disabled={build.isPending}>Prepare today's packs</button>}>
-        For each strong IT role the Coach checks your fit, writes a tailored resume and cover letter, has a second
-        reviewer check every line against your profile, and finds people to ask for a referral. You review and apply.
+      <PageHead title="IT jobs" action={<button className="btn-quiet" onClick={() => build.mutate()} disabled={build.isPending}>Prepare today's IT jobs</button>}>
+        For each good IT job, LaunchPAD writes a resume and cover letter just for that job, checks every line is true,
+        and finds people who could refer you. You read them and apply.
       </PageHead>
-      <Tabs value={tab} onChange={setTab} tabs={[{ value: "ready", label: "To review" }, { value: "applied", label: "Applied" }, { value: "other", label: "Dismissed" }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ value: "ready", label: "Ready to apply" }, { value: "applied", label: "Applied" }, { value: "other", label: "Dismissed" }]} />
       {isLoading ? <Loading /> : !data?.length ? (
         <Empty action={<Link href="/jobs" className="text-sm underline">See all jobs found</Link>}>
-          {tab === "ready" ? "No packs to review. The Coach prepares up to your daily number each morning." : "Nothing here yet."}
+          {tab === "ready" ? "No IT jobs ready yet. New ones are prepared every morning." : "Nothing here yet."}
         </Empty>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">

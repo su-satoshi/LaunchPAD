@@ -6,25 +6,25 @@
 @tailwind utilities;
 
 :root { color-scheme: dark; }
-html { background: #0A1024; }
+html { background: #120E1A; }
 body { @apply bg-ground text-fg font-sans antialiased; font-feature-settings: "tnum" 1; }
-:focus-visible { outline: 2px solid #FFB547; outline-offset: 2px; border-radius: 8px; }
-::selection { background: #FFB54755; }
+:focus-visible { outline: 2px solid #E9D24C; outline-offset: 2px; border-radius: 8px; }
+::selection { background: #E9D24C55; }
 input, select, textarea { color-scheme: dark; }
 
 @layer components {
   .btn { @apply inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50; }
-  .btn-primary { @apply btn bg-solar font-semibold text-onsolar hover:bg-[#ffc46e]; }
+  .btn-primary { @apply btn bg-citrine font-semibold text-oncitrine hover:bg-[#F3DE6E]; }
   .btn-quiet { @apply btn border border-line bg-transparent text-fg hover:border-muted/60 hover:bg-raised; }
   .btn-ghost { @apply btn text-muted hover:bg-raised hover:text-fg; }
-  .input { @apply w-full rounded-xl border border-line bg-raised px-3.5 py-2.5 text-sm text-fg placeholder:text-muted/70 focus:border-solar focus:outline-none; }
-  .panel { @apply rounded-[18px] border border-line bg-surface; }
+  .input { @apply w-full rounded-xl border border-line bg-raised px-3.5 py-2.5 text-sm text-fg placeholder:text-muted/70 focus:border-citrine focus:outline-none; }
+  .panel { @apply min-w-0 rounded-[18px] border border-line bg-surface; }
   .h1 { @apply font-display text-[34px] font-bold leading-[1.1] tracking-[-0.02em]; }
   .h2 { @apply font-display text-lg font-bold; }
   .muted { @apply text-muted; }
   .row { @apply flex items-center gap-4 border-b border-line px-5 py-3.5 last:border-b-0; }
 }
 
-@keyframes pulse-glow { 0%, 100% { box-shadow: 0 0 0 4px #111A35, 0 0 10px #FFB547; } 50% { box-shadow: 0 0 0 4px #111A35, 0 0 22px #FFB547; } }
+@keyframes pulse-glow { 0%, 100% { box-shadow: 0 0 0 4px #1B1526, 0 0 10px #E9D24C; } 50% { box-shadow: 0 0 0 4px #1B1526, 0 0 22px #E9D24C; } }
 .boarding { animation: pulse-glow 2.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .boarding { animation: none; } }

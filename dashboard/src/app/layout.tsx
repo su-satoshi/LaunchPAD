@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "Your job search, paced across the day",
   icons: { icon: "/icon.svg" },
 };
-export const viewport: Viewport = { themeColor: "#0A1024" };
+export const viewport: Viewport = { themeColor: "#120E1A" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

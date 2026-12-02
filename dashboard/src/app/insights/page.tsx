@@ -17,7 +17,7 @@ function FunnelBars({ title, f }: { title: string; f: Funnel }) {
         {steps.map(([k, v]) => (
           <li key={k} className="grid grid-cols-[130px_1fr_48px] items-center gap-3 text-sm">
             <span className="text-muted">{k}</span>
-            <span className="h-2.5 rounded-full bg-raised"><span className="block h-2.5 rounded-full bg-sky" style={{ width: `${Math.max(1.5, (v / max) * 100)}%` }} /></span>
+            <span className="h-2.5 rounded-full bg-raised"><span className="block h-2.5 rounded-full bg-blush" style={{ width: `${Math.max(1.5, (v / max) * 100)}%` }} /></span>
             <span className="text-right tabular-nums">{v}</span>
           </li>
         ))}
@@ -33,17 +33,17 @@ export default function InsightsPage() {
   const t = data.runner_target ?? {};
   return (
     <div>
-      <PageHead title="Insights" action={<Link href="/jobs" className="btn-quiet">Everything found</Link>}>
+      <PageHead title="Results" action={<Link href="/jobs" className="btn-quiet">Everything found</Link>}>
         What's working over the last 30 days, which certifications Melbourne IT employers actually ask for, and
         what LaunchPAD is costing you.
       </PageHead>
       <div className="grid gap-4 md:grid-cols-2">
-        <FunnelBars title="Part-time and casual (Runner)" f={data.funnel.runner} />
-        <FunnelBars title="IT roles (Coach)" f={data.funnel.coach} />
+        <FunnelBars title="Part-time and casual jobs" f={data.funnel.runner} />
+        <FunnelBars title="IT jobs" f={data.funnel.coach} />
       </div>
       {t.target && (
         <p className="mt-3 text-sm text-muted">
-          The Runner's daily target is {t.target}. It adjusts every Sunday: lower when fewer than 2% of applications lead to an
+          Your daily target is {t.target} applications. It adjusts every Sunday: lower when fewer than 2% of applications lead to an
           interview, higher above 5%.
         </p>
       )}

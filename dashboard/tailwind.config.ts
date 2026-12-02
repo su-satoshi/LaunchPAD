@@ -1,22 +1,22 @@
 import type { Config } from "tailwindcss";
 
-// Sapphire Solar: deep sapphire ground, solar amber for action, sky blue for progress.
+// Aubergine Citrine: plum-black ground, citrine for action, blush rose for progress and highlights.
 const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        ground: "#0A1024",
-        surface: "#111A35",
-        raised: "#17223F",
-        line: "#22304F",
-        fg: "#EAF0FF",
-        muted: "#93A1C4",
-        solar: "#FFB547",
-        onsolar: "#1A1300",
-        sky: "#6FB2FF",
-        ok: "#4FD8A0",
-        bad: "#FF7A6B",
+        ground: "#120E1A",
+        surface: "#1B1526",
+        raised: "#231C31",
+        line: "#33294A",
+        fg: "#F1ECF8",
+        muted: "#A99FBC",
+        citrine: "#E9D24C",
+        oncitrine: "#1A1600",
+        blush: "#FF8FB1",
+        ok: "#7EDC9A",
+        bad: "#FF8A5C",
       },
       fontFamily: {
         sans: ['"Instrument Sans Variable"', '"Instrument Sans"', "system-ui", "sans-serif"],

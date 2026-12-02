@@ -11,7 +11,7 @@ function Step({ n, done, title, children }: { n: number; done: boolean; title: s
   return (
     <li className="grid grid-cols-[40px_1fr] gap-4 border-b border-line py-6 last:border-0">
       <span className={clsx("flex h-9 w-9 items-center justify-center rounded-full text-sm font-semibold",
-        done ? "bg-ok text-onsolar" : "bg-surface text-fg shadow-[0_0_0_1px_#22304F]")}>
+        done ? "bg-ok text-oncitrine" : "bg-surface text-fg shadow-[0_0_0_1px_#33294A]")}>
         {done ? <Check size={16} /> : n}
       </span>
       <div>
@@ -61,7 +61,7 @@ export default function StartPage() {
           <div className="mt-3"><Link className="btn-quiet" href="/settings?tab=profile">Fill in answers</Link></div>
         </Step>
         <Step n={4} done={false} title="Choose what to look for">
-          Retail, hospitality, warehouse, data annotation and design go to the Runner; IT roles go to the Coach.
+          LaunchPAD applies to retail, hospitality, warehouse, data annotation and design jobs for you. For IT jobs it writes everything and you apply.
           Pay floor $30/hr for non-IT roles.
           <div className="mt-3"><Link className="btn-quiet" href="/settings?tab=preferences">Review preferences</Link></div>
         </Step>
@@ -73,9 +73,9 @@ export default function StartPage() {
           LinkedIn, Seek and Indeed, in the LaunchPAD Chrome window. Your passwords stay with Chrome.
           <div className="mt-3"><Link className="btn-quiet" href="/settings?tab=connections">Sign in</Link></div>
         </Step>
-        <Step n={7} done={false} title="Run a first search in practice mode">
-          The Runner fills forms without submitting until you switch to live.
-          <div className="mt-3"><button className="btn-primary" onClick={() => search.mutate()} disabled={!prof.ready}>Search now</button></div>
+        <Step n={7} done={false} title="Find your first jobs in test mode">
+          Forms are filled but not sent until you switch to live.
+          <div className="mt-3"><button className="btn-primary" onClick={() => search.mutate()} disabled={!prof.ready}>Find jobs now</button></div>
         </Step>
       </ol>
     </div>

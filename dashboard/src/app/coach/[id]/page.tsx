@@ -24,12 +24,12 @@ export default function PackPage() {
   const act = useMutation({
     mutationFn: (path: string) => path === "rebuild" ? api.post(`/jobs/${p!.job.id}/pack`) : api.post(`/packs/${id}/${path}`),
     onSuccess: (_r, path) => {
-      toast(path === "applied" ? "Marked as applied. Follow-up reminder in 7 days." : path === "rebuild" ? "Rebuilding the pack" : "Dismissed");
+      toast(path === "applied" ? "Marked as applied. Follow-up reminder in 7 days." : path === "rebuild" ? "Rewriting the resume and cover letter" : "Dismissed");
       qc.invalidateQueries({ queryKey: ["pack", id] });
       qc.invalidateQueries({ queryKey: ["packs"] });
     },
   });
-  const prep = useMutation({ mutationFn: () => api.post(`/prep/${p!.job.id}`), onSuccess: () => toast("Preparing your interview pack") });
+  const prep = useMutation({ mutationFn: () => api.post(`/prep/${p!.job.id}`), onSuccess: () => toast("Preparing your interview notes") });
   if (isLoading || !p) return <Loading />;
   const fit = p.fit ?? {};
   const review = p.review ?? {};
@@ -38,7 +38,7 @@ export default function PackPage() {
 
   return (
     <div className="max-w-3xl">
-      <Link href="/coach" className="text-sm text-muted hover:text-fg">IT coach</Link>
+      <Link href="/coach" className="text-sm text-muted hover:text-fg">IT jobs</Link>
       <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="h1">{p.job.title}</h1>
@@ -52,11 +52,11 @@ export default function PackPage() {
         {p.has_resume && <a className="btn-quiet" href={`/api/files/pack/${p.id}/resume`} target="_blank" rel="noreferrer"><FileText size={15} />Resume PDF</a>}
         {p.has_cover && <a className="btn-quiet" href={`/api/files/pack/${p.id}/cover`} target="_blank" rel="noreferrer"><FileText size={15} />Cover letter PDF</a>}
         {p.status === "ready" && <button className="btn-quiet" onClick={() => act.mutate("applied")}>I applied</button>}
-        <button className="btn-ghost" onClick={() => act.mutate("rebuild")}>Rebuild</button>
+        <button className="btn-ghost" onClick={() => act.mutate("rebuild")}>Rewrite</button>
         {p.status !== "dismissed" && <button className="btn-ghost" onClick={() => act.mutate("dismiss")}>Not for me</button>}
       </div>
       {p.error && <p className="mt-4 text-sm text-bad">{p.error}</p>}
-      {p.status === "drafting" && <p className="mt-4 text-sm text-muted">Preparing: evaluating fit, writing, reviewing. This takes a minute or two.</p>}
+      {p.status === "drafting" && <p className="mt-4 text-sm text-muted">Writing your resume and cover letter. This takes a minute or two.</p>}
 
       {fit.summary && (
         <Section title={`${(fit.verdict ?? "").replace(/^./, (c: string) => c.toUpperCase())} fit`}>
@@ -88,7 +88,7 @@ export default function PackPage() {
         </Section>
       )}
 
-      <Section title="Checks on your documents">
+      <Section title="Checks on your resume and letter">
         <ul className="panel text-sm">
           <li className="row"><span className="w-40 shrink-0 font-medium">Reviewer</span>
             <span className="text-muted">{(review.first_pass ?? []).length ? `${review.first_pass.length} ${review.first_pass.length === 1 ? "issue" : "issues"} found and rewritten` : "No issues found"}</span></li>
@@ -108,7 +108,7 @@ export default function PackPage() {
       )}
 
       {p.referral?.searches && (
-        <Section title="Ask for a referral" note="Search LinkedIn, then send the note with your connection request">
+        <Section title="Ask someone to refer you" note="Search LinkedIn, then send the note with your connection request">
           <ul className="panel">
             {p.referral.searches.map((s: any) => (
               <li key={s.url} className="row"><a className="flex-1 text-sm font-medium hover:underline" href={s.url} target="_blank" rel="noreferrer noopener">{s.label}</a><ExternalLink size={14} className="text-muted" /></li>
@@ -129,12 +129,12 @@ export default function PackPage() {
       )}
 
       {emails && emails.length > 0 && (
-        <Section title="Email to the employer" note="Address taken from the job ad. Nothing is sent until you approve it in Outreach.">
+        <Section title="Email to the employer" note="Address taken from the job ad. Nothing is sent until you approve it in Messages.">
           {emails.map((o) => (
             <div key={o.id} className="panel px-5 py-4">
               <p className="text-sm text-muted">To {o.target}: <span className="text-fg">{o.subject}</span></p>
               <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed">{o.body}</p>
-              <div className="mt-3 flex items-center gap-3"><Status status={o.status} /><Link href="/outreach" className="text-sm underline">Review in Outreach</Link></div>
+              <div className="mt-3 flex items-center gap-3"><Status status={o.status} /><Link href="/outreach" className="text-sm underline">Approve in Messages</Link></div>
             </div>
           ))}
         </Section>
@@ -145,7 +145,7 @@ export default function PackPage() {
           <ul className="panel">{fit.stories.map((s: any, i: number) => (
             <li key={i} className="row items-start text-sm"><span className="w-40 shrink-0 font-medium">{s.theme}</span><span className="text-muted">{s.story}</span></li>
           ))}</ul>
-          <p className="mt-2 text-sm text-muted"><Link className="underline" href={`/inbox/prep/${p.job.id}`}>Open interview prep</Link> once it's ready.</p>
+          <p className="mt-2 text-sm text-muted"><Link className="underline" href={`/inbox/prep/${p.job.id}`}>Open interview notes</Link> once they're ready.</p>
         </Section>
       )}
     </div>
