@@ -45,6 +45,9 @@ DEFAULT_PREFS: dict[str, Any] = {
         "max_years_required": 3,                      # drop ads that clearly require more experience
         "adaptive": True,                             # weekly: lower or raise the target from interview rate
         "job_types": ["casual", "part_time", "volunteer"],
+        # When the only way to apply is by email: send it without asking (live mode only, within the
+        # daily email limit). Off = each application email waits in Email for your approval.
+        "email_without_asking": False,
     },
     "coach": {
         "daily_packs": 8,

@@ -48,7 +48,8 @@ export default function PackPage() {
       </div>
 
       <div className="mt-6 flex flex-wrap gap-2">
-        {p.job.apply_url && <a className="btn-primary" href={p.job.apply_url} target="_blank" rel="noreferrer noopener"><ExternalLink size={15} />Open the application</a>}
+        {(p.job.route_url || p.job.apply_url) && <a className="btn-primary" href={p.job.route_url || p.job.apply_url || "#"} target="_blank" rel="noreferrer noopener"><ExternalLink size={15} />{p.job.route_url ? "Apply on the company's site" : "Open the job ad"}</a>}
+        {p.job.route === "email" && <span className="self-center text-sm text-muted">Apply by email: {p.job.route_email}</span>}
         {p.has_resume && <a className="btn-quiet" href={`/api/files/pack/${p.id}/resume`} target="_blank" rel="noreferrer"><FileText size={15} />Resume PDF</a>}
         {p.has_cover && <a className="btn-quiet" href={`/api/files/pack/${p.id}/cover`} target="_blank" rel="noreferrer"><FileText size={15} />Cover letter PDF</a>}
         {p.status === "ready" && <button className="btn-quiet" onClick={() => act.mutate("applied")}>I applied</button>}

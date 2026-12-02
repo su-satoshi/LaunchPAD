@@ -31,13 +31,21 @@ def test_spread_caps_and_no_padding(db):
     assert len(set(hours)) >= 3                       # spread across the day, not a burst
 
 
-def test_assisted_for_non_auto_sites(db):
-    _ready(db, 1, company="X", ats="seek")
-    _ready(db, 1, company="Y", ats="lever")
+def test_routes_decide_how_to_apply_and_boards_are_never_used(db):
+    _ready(db, 1, company="X", ats="seek")          # board only, no route found yet: not planned
+    _ready(db, 1, company="Y", ats="lever")         # straight from a company careers feed: auto
+    _ready(db, 1, company="W", ats="seek")
+    _ready(db, 1, company="V", ats="seek")
+    _ready(db, 1, company="U", ats="seek")
+    jobs = {j.company: j for j in db.query(Job)}
+    jobs["W"].route, jobs["W"].route_email = "email", "jobs@w.com.au"
+    jobs["V"].route, jobs["V"].route_url = "site", "https://v.wd3.myworkdayjobs.com/x"
+    jobs["U"].route = "none"
+    db.commit()
     with patch("launchpad.runner.planner.local_now", return_value=_at(9)):
         res = plan_today(db, seed=2)
     modes = {q.job.company: q.mode for q in db.query(QueueItem)}
-    assert modes == {"X": "assisted", "Y": "auto"} and res["assisted"] == 1
+    assert modes == {"Y": "auto", "W": "email", "V": "assisted"} and res["assisted"] == 1
 
 
 def test_weekly_company_cap(db):

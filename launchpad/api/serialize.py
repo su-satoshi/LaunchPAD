@@ -19,7 +19,9 @@ def job(j: Job, full: bool = False) -> dict:
          "pay_period": j.pay_period, "status": j.status, "filter_reason": j.filter_reason, "score": j.score,
          "reasons": (j.score_detail or {}).get("reasons") or [], "posted_at": _t(j.posted_at),
          "found_at": _t(j.found_at), "applied_at": _t(j.applied_at), "applied_via": j.applied_via,
-         "outcome": j.outcome, "safety_flags": j.safety_flags or [], "has_pack": j.pack is not None}
+         "outcome": j.outcome, "safety_flags": j.safety_flags or [], "has_pack": j.pack is not None,
+         "route": j.route or "", "route_url": safe_http_url(j.route_url), "route_email": j.route_email or "",
+         "route_note": j.route_note or "", "company_site": safe_http_url(j.company_site)}
     if full:
         d.update(description=j.description, score_detail={k: v for k, v in (j.score_detail or {}).items()
                                                           if k != "detail_ref"})

@@ -80,8 +80,24 @@ def _slots(n: int, now_local: datetime, prefs: dict, taken: list[datetime], rng:
     return sorted(out)
 
 
-def apply_mode(job: Job) -> str:
-    return "auto" if job.ats in AUTO_APPLY_ATS else "assisted"
+def apply_mode(job: Job) -> str | None:
+    """How to apply, from the route found for the job. Job boards are never applied through.
+    auto = careers system filled and submitted by LaunchPAD, email = emailed application,
+    assisted = company form LaunchPAD prefills and you submit, None = no direct route (not planned)."""
+    if job.route == "ats":
+        return "auto"
+    if job.route == "email":
+        return "email"
+    if job.route == "site":
+        return "assisted"
+    if not job.route and job.ats in AUTO_APPLY_ATS and not _board(job.apply_url or job.url):
+        return "auto"                      # found straight on a company careers feed
+    return None
+
+
+def _board(url: str) -> bool:
+    from launchpad.discovery.route import _is_board
+    return _is_board(url)
 
 
 def plan_today(db: Session, seed: int | None = None) -> dict:
@@ -117,7 +133,10 @@ def plan_today(db: Session, seed: int | None = None) -> dict:
         ck = job.company_key or job.company
         if week.get(ck, 0) >= int(r["company_weekly_cap"]) or today.get(ck, 0) >= int(r["company_daily_cap"]):
             continue
-        if apply_mode(job) == "auto":
+        mode = apply_mode(job)
+        if mode is None:
+            continue
+        if mode in ("auto", "email"):
             chosen_auto.append(job)
         elif len(chosen_assisted) < assisted_left:
             chosen_assisted.append(job)
@@ -129,14 +148,14 @@ def plan_today(db: Session, seed: int | None = None) -> dict:
     taken = [q.planned_for for q in planned_today]
     slots = _slots(len(chosen_auto), now_local, prefs, taken, rng)
     for job, t in zip(chosen_auto, slots, strict=False):
-        db.add(QueueItem(job_id=job.id, planned_for=to_utc_naive(t), mode="auto"))
+        db.add(QueueItem(job_id=job.id, planned_for=to_utc_naive(t), mode=apply_mode(job) or "auto"))
         job.status = "queued"
     evening = now_local.replace(hour=max(int(r["window_end"]) - 3, now_local.hour), minute=0, second=0,
                                 microsecond=0)
     for job in chosen_assisted:
         db.add(QueueItem(job_id=job.id, planned_for=to_utc_naive(evening), mode="assisted", status="needs_you",
-                         message="Finish this one yourself: open it from LaunchPAD (the form is prefilled), "
-                                 "check it and press Submit."))
+                         message="On the company's own site, which needs you to press Submit: open it from "
+                                 "LaunchPAD (the form is prefilled), check it and submit."))
         job.status = "queued"
     n = min(len(chosen_auto), len(slots)) + len(chosen_assisted)
     if n:
@@ -153,7 +172,7 @@ def due_item(db: Session) -> QueueItem | None:
     hour = local_now().hour
     if not (int(prefs["runner"]["window_start"]) <= hour < int(prefs["runner"]["window_end"])):
         return None
-    return db.scalar(select(QueueItem).where(and_(QueueItem.status == "planned", QueueItem.mode == "auto",
+    return db.scalar(select(QueueItem).where(and_(QueueItem.status == "planned", QueueItem.mode.in_(("auto", "email")),
                                                   QueueItem.planned_for <= utcnow()))
                      .order_by(QueueItem.planned_for).limit(1))
 

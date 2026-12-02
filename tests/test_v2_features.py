@@ -195,3 +195,80 @@ def test_switched_off_lane_does_not_claim_jobs(db):
     prefs["lanes"]["coach"] = False
     assert classify("SOC Analyst (Graduate)", prefs) == ("", "", False)
     assert classify("Casual Night Fill", prefs)[0] == "supermarket"
+
+
+def test_route_finder_prefers_company_careers_then_email(db):
+    import httpx
+
+    from launchpad.discovery import route as R
+    gh = {"jobs": [{"title": "Casual Barista - Fitzroy", "absolute_url": "https://boards.greenhouse.io/seedco/jobs/1",
+                    "location": {"name": "Melbourne"}, "content": "", "updated_at": None}]}
+
+    def handler(req: httpx.Request):
+        u = str(req.url)
+        if "boards-api.greenhouse.io/v1/boards/seedco/" in u:
+            return httpx.Response(200, json=gh)
+        if "acmewidgets.com.au/careers" in u:
+            return httpx.Response(200, headers={"content-type": "text/html"},
+                                  text='<a href="mailto:careers@acmewidgets.com.au">Email us</a>')
+        return httpx.Response(404)
+
+    a = Job(key="a", source="Seek", url="https://www.seek.com.au/job/1", apply_url="https://www.seek.com.au/job/1",
+            title="Casual Barista", company="Seed Co", company_key="seedco", lane="runner", status="ready")
+    b = Job(key="b", source="Seek", url="https://www.seek.com.au/job/2", apply_url="https://www.seek.com.au/job/2",
+            title="Picker Packer", company="Acme Widgets", company_key="acmewidgets", lane="runner", status="ready",
+            description="Visit https://acmewidgets.com.au to learn more")
+    c = Job(key="c", source="LinkedIn", url="https://www.linkedin.com/jobs/view/3", lane="runner", status="ready",
+            apply_url="https://jobs.lever.co/zeta/abc", title="Retail Assistant", company="Zeta", company_key="zeta")
+    db.add_all([a, b, c])
+    db.commit()
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            for j in (a, b, c):
+                await R.resolve(db, j, client)
+    asyncio.run(run())
+    assert (a.route, a.ats) == ("ats", "greenhouse") and a.route_url.endswith("/jobs/1")
+    assert (b.route, b.route_email) == ("email", "careers@acmewidgets.com.au")
+    assert (c.route, c.ats) == ("ats", "lever")
+
+
+def test_sources_presets_custom_boards_and_lists(client):
+    presets = client.get("/api/settings/source-presets").json()
+    web3 = next(p for p in presets if p["name"] == "Web3.career")
+    assert not web3["added"]
+    assert client.post("/api/settings/directories/preset", json={"name": "Web3.career"}).status_code == 200
+    assert next(p for p in client.get("/api/settings/source-presets").json() if p["name"] == "Web3.career")["added"]
+    r = client.post("/api/settings/directories/board", json={"name": "My board", "url": "https://jobs.example.org/s?q={q}",
+                                                            "lanes": ["coach"], "queries": ["soc"]}).json()
+    assert r["mode"] == "search" and r["config"]["queries"] == ["soc"]
+    r = client.post("/api/settings/directories/bulk", json={"text": "https://jobs.lever.co/canva\nTelstra, https://careers.telstra.com\nnot a url ::"}).json()
+    assert r["added"] == 2 and r["feeds"] == 1
+    r = client.put(f"/api/settings/directories/{next(d['id'] for d in client.get('/api/settings/directories').json() if d['name'] == 'LinkedIn')}",
+                   json={"mode": "auto"})
+    assert r.status_code == 422
+
+
+def test_email_route_writes_application_and_waits_in_test_mode(db, fake_ai):
+    from launchpad.coach.profile import get_profile
+    from launchpad.runner.worker import process
+    get_profile(db).master = PROFILE
+    job = Job(key="e", source="Seek", url="https://www.seek.com.au/job/9", title="Casual Barista", company="Bean Co",
+              company_key="beanco", lane="runner", status="queued", route="email", route_email="jobs@beanco.com.au",
+              route_note="Email address in the ad")
+    db.add(job)
+    db.commit()
+    db.add(QueueItem(job_id=job.id, planned_for=utcnow(), mode="email"))
+    db.commit()
+    fake_ai.reply(json.dumps({"subject": "Application: Casual Barista - Alex Example", "body": "Hi, I'd like to apply."}),
+                  "Hi, I'd like to apply.")
+    qid = db.query(QueueItem).first().id
+    async def still_open(url):
+        return True, ""
+
+    with patch("launchpad.runner.email_apply.humanize", lambda t, *a, **k: t), \
+            patch("launchpad.runner.worker.still_open", still_open):
+        res = asyncio.run(process(qid, submit=False))
+    assert res["status"] == "filled_dry_run"
+    o = db.query(Outreach).filter_by(kind="application_email").one()
+    assert o.target == "jobs@beanco.com.au" and o.status == "draft"

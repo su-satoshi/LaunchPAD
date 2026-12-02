@@ -51,7 +51,7 @@ def today(db: Session = Depends(get_db)):
         "applied_week": db.scalar(select(func.count()).select_from(Job).where(Job.applied_at >= week)) or 0,
         "interviews_week": db.scalar(select(func.count()).select_from(Job).where(
             Job.outcome_at >= week, Job.outcome.in_(("interview", "assessment", "offer")))) or 0,
-        "queue": [S.queue_item(q) for q in q_today if q.mode == "auto"],
+        "queue": [S.queue_item(q) for q in q_today if q.mode in ("auto", "email")],
         "needs_you": [S.queue_item(q) for q in needs_you],
         "packs_ready": [S.pack(p) for p in packs_ready[:20]],
         "drafts_waiting": db.scalar(select(func.count()).select_from(Outreach).where(Outreach.status == "draft")) or 0,

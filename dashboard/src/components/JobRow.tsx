@@ -41,3 +41,15 @@ export function JobCard({ job, chip, actions, note }: { job: Job; chip?: ReactNo
     </li>
   );
 }
+
+const ROUTE: Record<string, string> = { ats: "Applies on company site", site: "Company site, you submit", email: "Applies by email", none: "No direct route" };
+
+// How LaunchPAD applies to this job (boards are only used to find it)
+export function RouteChip({ job }: { job: Job }) {
+  if (!job.route) return null;
+  return (
+    <span title={job.route_note} className={"chip " + (job.route === "none" ? "border-line bg-raised text-muted" : "border-tintline bg-tint text-purpledark")}>
+      {ROUTE[job.route] ?? job.route}{job.route === "email" && job.route_email ? `: ${job.route_email}` : ""}
+    </span>
+  );
+}

@@ -65,7 +65,8 @@ def jobspy_search(site: str, query: str, location: str, results: int = 25, hours
                           url=url, apply_url=_clean(row.get("job_url_direct")) or url,
                           location=_clean(row.get("location")), description=_clean(row.get("description")),
                           posted_at=_date(row.get("date_posted")), job_type_hint=_clean(row.get("job_type")),
-                          pay_text=pay, remote=bool(row.get("is_remote")) if _clean(row.get("is_remote")) else False))
+                          pay_text=pay, remote=bool(row.get("is_remote")) if _clean(row.get("is_remote")) else False,
+                          company_site=safe_http_url(_clean(row.get("company_url_direct"))) or ""))
     return out
 
 

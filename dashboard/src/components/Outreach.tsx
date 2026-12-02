@@ -9,7 +9,7 @@ import { api, type Outreach } from "@/lib/api";
 import { ago } from "@/lib/format";
 
 export const SITE: Record<string, string> = { linkedin: "LinkedIn", reddit: "Reddit", x: "X", glassdoor: "Glassdoor", gmail: "Email" };
-const KIND: Record<string, string> = { forum_post: "Post", forum_reply: "Reply", email: "Cold email", follow_up: "Follow-up", referral_message: "Referral message" };
+const KIND: Record<string, string> = { application_email: "Application", forum_post: "Post", forum_reply: "Reply", email: "Cold email", follow_up: "Follow-up", referral_message: "Referral message" };
 
 function useRefresh() {
   const qc = useQueryClient();

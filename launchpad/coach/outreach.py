@@ -182,14 +182,24 @@ async def deliver(outreach_id: int) -> dict:
                     raise ValueError("daily email limit reached - it will stay approved; send it tomorrow")
                 from launchpad.inbox.gmail import send_email
                 attach = None
-                if o.job_id:
-                    job = db.get(Job, o.job_id)
-                    if job and job.pack and job.pack.resume_pdf:
-                        attach = job.pack.resume_pdf
+                job = db.get(Job, o.job_id) if o.job_id else None
+                if job and job.pack and job.pack.resume_pdf:
+                    attach = job.pack.resume_pdf
+                elif job and o.kind == "application_email":
+                    from launchpad.coach.profile import master as _master
+                    from launchpad.runner.worker import resume_for
+                    pdf = resume_for(_master(db), job, get_prefs(db))
+                    attach = str(pdf) if pdf else None
                 res = await asyncio.to_thread(send_email, o.target, o.subject, o.body, o.target_name or None,
                                               attach)
                 o.status, o.sent_at, o.result = "sent", utcnow(), res.get("message_id", "")
                 o.thread_ref = res.get("thread_id", "")
+                if job and o.kind == "application_email":
+                    from launchpad.db import QueueItem
+                    job.status, job.applied_at, job.applied_via = "applied", utcnow(), "email"
+                    for q in db.query(QueueItem).filter(QueueItem.job_id == job.id,
+                                                        QueueItem.status.in_(("needs_you", "filled_dry_run"))):
+                        q.status, q.message, q.blocker = "applied", f"Emailed to {o.target} with your resume.", ""
                 if o.job_id:
                     db.add(Reminder(job_id=o.job_id, kind="follow_up", due_at=utcnow() + timedelta(days=7),
                                     note=f"Follow up on your email to {o.target}"))

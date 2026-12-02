@@ -108,8 +108,13 @@ def start():
         if not (dash / "node_modules").exists():
             typer.echo("Installing dashboard packages (first run only)...")
             subprocess.run([npm, "install", "--no-fund", "--no-audit"], cwd=dash, check=True)  # noqa: S603
-        if not (dash / ".next" / "BUILD_ID").exists():
-            typer.echo("Building the dashboard (first run only)...")
+        build_id = dash / ".next" / "BUILD_ID"
+        stale = not build_id.exists() or any(
+            p.stat().st_mtime > build_id.stat().st_mtime
+            for root in ("src", "public") for p in (dash / root).rglob("*") if p.is_file())
+        if stale:
+            typer.echo("Building the website (first run, or after an update)...")
+            subprocess.run([npm, "install", "--no-fund", "--no-audit"], cwd=dash, check=True)  # noqa: S603
             subprocess.run([npm, "run", "build"], cwd=dash, check=True)  # noqa: S603
         proc = subprocess.Popen([npm, "run", "start"], cwd=dash)  # noqa: S603
         typer.echo("Dashboard: http://localhost:3000")

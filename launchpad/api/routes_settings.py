@@ -139,6 +139,100 @@ def add_directory(body: dict, db: Session = Depends(get_db)):
     return S.directory(d)
 
 
+@router.get("/source-presets")
+def source_presets(db: Session = Depends(get_db)):
+    from launchpad.discovery.directories import PRESET_SOURCES
+    have = {d.name.lower() for d in db.scalars(select(Directory))}
+    return [{**p, "added": p["name"].lower() in have} for p in PRESET_SOURCES]
+
+
+@router.post("/directories/preset")
+def add_preset(body: dict, db: Session = Depends(get_db)):
+    from launchpad.discovery.directories import PRESET_SOURCES, board_directory
+    p = next((x for x in PRESET_SOURCES if x["name"] == body.get("name")), None)
+    if not p:
+        raise HTTPException(404, "unknown source")
+    if db.scalar(select(Directory).where(Directory.name == p["name"])):
+        raise HTTPException(409, f"{p['name']} is already added")
+    d = board_directory(p["name"], p["url"], p["lanes"], p.get("queries"))
+    db.add(d)
+    db.commit()
+    return S.directory(d)
+
+
+@router.post("/directories/board")
+def add_board(body: dict, db: Session = Depends(get_db)):
+    """A custom job board: its search page URL with {q} where the search words go (or a fixed listing page)."""
+    from launchpad.discovery.directories import board_directory
+    name, url = str(body.get("name") or "").strip()[:80], str(body.get("url") or "").strip()
+    lanes = [x for x in (body.get("lanes") or ["runner", "coach"]) if x in ("runner", "coach")] or ["runner", "coach"]
+    if not name or not safe_http_url(url.replace("{q}", "x").replace("{slug}", "x")):
+        raise HTTPException(422, "give a name and an http(s) URL")
+    if db.scalar(select(Directory).where(Directory.name == name)):
+        raise HTTPException(409, f"You already have a source called {name}")
+    queries = body.get("queries") if isinstance(body.get("queries"), list) else None
+    d = board_directory(name, url, lanes, queries)
+    db.add(d)
+    db.commit()
+    return S.directory(d)
+
+
+@router.post("/directories/bulk")
+def add_bulk(body: dict, db: Session = Depends(get_db)):
+    """Paste a list of websites, one per line ('Name, URL' or just the URL). Careers systems are read
+    directly; anything else is read as a page."""
+    from launchpad.discovery.directories import directory_for_careers_url
+    from launchpad.security.urls import hostname
+    lanes = [x for x in (body.get("lanes") or ["runner", "coach"]) if x in ("runner", "coach")] or ["runner", "coach"]
+    have = {d.name.lower() for d in db.scalars(select(Directory))}
+    added, feeds, skipped = 0, 0, []
+    for line in str(body.get("text") or "").splitlines()[:200]:
+        line = line.strip()
+        if not line:
+            continue
+        name, _, url = line.rpartition(",") if "," in line else ("", "", line)
+        url = url.strip()
+        if not url or any(c.isspace() for c in url) or "." not in url:
+            skipped.append(line[:80])
+            continue
+        if not url.startswith("http"):
+            url = "https://" + url
+        url = safe_http_url(url)
+        if not url:
+            skipped.append(line[:80])
+            continue
+        name = name.strip() or (hostname(url) or url).removeprefix("www.").split(".")[0].title()
+        if name.lower() in have:
+            skipped.append(line[:80])
+            continue
+        d = directory_for_careers_url(name[:80], url, lanes)
+        if d.kind != "ats":
+            d.mode = "search"
+        feeds += d.kind == "ats"
+        db.add(d)
+        have.add(name.lower())
+        added += 1
+    db.commit()
+    return {"added": added, "feeds": feeds, "skipped": skipped}
+
+
+@router.post("/directories/{did}/test")
+async def test_directory(did: int, db: Session = Depends(get_db)):
+    """Run one search on this source now and show what it finds (nothing is saved)."""
+    from launchpad.discovery.sources import fetch_directory
+    d = db.get(Directory, did)
+    if not d:
+        raise HTTPException(404, "not found")
+    cfg = dict(d.config or {})
+    query = (cfg.get("queries") or ["it support"])[0] if not cfg.get("fixed") and d.kind != "ats" else ""
+    try:
+        jobs = await fetch_directory(d.kind, cfg, d.name, query, "Melbourne VIC")
+    except Exception as e:
+        return {"ok": False, "count": 0, "detail": f"{type(e).__name__}: {e}"[:300], "query": query}
+    return {"ok": bool(jobs), "count": len(jobs), "query": query,
+            "sample": [{"title": j.title, "company": j.company} for j in jobs[:5]]}
+
+
 @router.put("/directories/{did}")
 def update_directory(did: int, body: dict, db: Session = Depends(get_db)):
     d = db.get(Directory, did)
@@ -147,8 +241,9 @@ def update_directory(did: int, body: dict, db: Session = Depends(get_db)):
     if "mode" in body:
         if body["mode"] not in ("search", "auto", "assisted", "off"):
             raise HTTPException(422, "mode must be search, auto, assisted or off")
-        if body["mode"] == "auto" and d.name.lower() in ("linkedin", "seek", "indeed"):
-            raise HTTPException(422, f"{d.name}'s terms don't allow automated applying - use assisted")
+        if body["mode"] in ("auto", "assisted") and d.name.lower() in ("linkedin", "seek", "indeed", "jora"):
+            raise HTTPException(422, f"{d.name} is only used to find jobs. LaunchPAD applies on the company's own "
+                                     "site, or by email, instead.")
         d.mode = body["mode"]
     if "enabled" in body:
         d.enabled = bool(body["enabled"])

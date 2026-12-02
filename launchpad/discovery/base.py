@@ -21,6 +21,7 @@ class RawJob:
     pay_text: str = ""
     apply_url: str = ""
     ats: str = ""
+    company_site: str = ""         # employer website when the board gives it
     remote: bool = False
     detail_ref: dict = field(default_factory=dict)   # how to fetch the full ad later
 

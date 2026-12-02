@@ -33,7 +33,7 @@ def dashboard(db: Session) -> dict:
     d7, d30 = utcnow() - timedelta(days=7), utcnow() - timedelta(days=30)
 
     # ── today ──
-    q_today = list(db.scalars(select(QueueItem).where(QueueItem.planned_for >= today, QueueItem.mode == "auto")
+    q_today = list(db.scalars(select(QueueItem).where(QueueItem.planned_for >= today, QueueItem.mode.in_(("auto", "email")))
                               .order_by(QueueItem.planned_for)))
     st = Counter(q.status for q in q_today)
     nxt = next((q for q in q_today if q.status == "planned" and q.planned_for > utcnow()), None)

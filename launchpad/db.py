@@ -133,6 +133,14 @@ class Job(Base):
     url: Mapped[str] = mapped_column(String)
     apply_url: Mapped[str] = mapped_column(String, default="")
     ats: Mapped[str] = mapped_column(String, default="")               # greenhouse, lever, ... or ""
+    company_site: Mapped[str] = mapped_column(String, default="")      # employer's own website, when known
+    # How LaunchPAD applies (job boards are only used to find jobs):
+    #   ats = company careers system it can fill itself, site = company site you finish, email = by email,
+    #   none = no direct route found, "" = not worked out yet
+    route: Mapped[str] = mapped_column(String, default="", index=True)
+    route_url: Mapped[str] = mapped_column(String, default="")
+    route_email: Mapped[str] = mapped_column(String, default="")
+    route_note: Mapped[str] = mapped_column(String, default="")
     title: Mapped[str] = mapped_column(String)
     company: Mapped[str] = mapped_column(String)
     company_key: Mapped[str] = mapped_column(String, index=True)

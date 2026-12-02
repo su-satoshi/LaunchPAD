@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { SlidersHorizontal } from "lucide-react";
 import { Empty, Loading, PageHead, Tabs } from "@/components/ui";
-import { CompanyMark } from "@/components/JobRow";
+import { CompanyMark, RouteChip } from "@/components/JobRow";
 import { api, type Job } from "@/lib/api";
 import { ago, jobType, pay } from "@/lib/format";
 import { usePrefs } from "@/lib/hooks";
@@ -76,6 +76,8 @@ function Inner() {
               <div className="min-w-0 flex-1">
                 <a href={j.url ?? "#"} target="_blank" rel="noreferrer noopener" className="block truncate font-medium hover:text-purple">{j.title}</a>
                 <p className="truncate text-sm text-muted">{[j.company, j.location, jobType(j.job_type), j.source, ago(j.found_at)].filter(Boolean).join(", ")}</p>
+                {j.route && <div className="mt-1.5 flex flex-wrap items-center gap-2"><RouteChip job={j} />
+                  {j.route_url && <a href={j.route_url} target="_blank" rel="noreferrer noopener" className="text-xs text-muted hover:text-purple">company page</a>}</div>}
                 {j.filter_reason && <p className="mt-0.5 text-sm text-bad">{j.filter_reason}</p>}
                 {j.safety_flags.length > 0 && <p className="mt-0.5 text-sm text-bad">Ad contained text aimed at AI: removed before reading</p>}
               </div>

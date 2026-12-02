@@ -58,19 +58,17 @@ ads first and never pads the day with weak matches.
 
 ## Setup (once, about 15 minutes)
 
-1. Install [Homebrew](https://brew.sh), then: `brew install uv node` and Google Chrome.
-2. `./setup.sh`
-3. Put your Anthropic API key in `.env` (`ANTHROPIC_API_KEY=...`).
-4. `.venv/bin/launchpad start` and open http://localhost:3000. Follow **Get started**:
-   1. Upload your resume.
-   2. Build your profile and check it.
-   3. Fill in your answer bank.
-   4. Review your preferences.
-   5. Connect Gmail and phone alerts.
-   6. Sign in to LinkedIn, Seek and Indeed once in the LaunchPAD Chrome window.
-5. Coming from v1? `.venv/bin/launchpad import-v1 "/path/to/AI job pilot v1/jobpilot.db"`
-   brings across your profile, resume text and referral settings.
-6. Optional: `./scripts/autostart-mac.sh` starts LaunchPAD whenever you log in.
+1. Install Google Chrome (and [Homebrew](https://brew.sh) if you don't have it).
+2. Double-click **Install LaunchPAD.command**. It installs everything, asks for your Anthropic API
+   key (typed into Terminal, saved only to `.env`), builds the website, and makes **LaunchPAD.app**
+   in Applications. The engine then runs in the background and starts again whenever you log in.
+3. Open **LaunchPAD** from Applications (drag it to the Dock). In Settings > Profile, upload your
+   resume and press **Optimise and start**.
+4. Settings > Connections: connect Gmail and phone alerts, and sign in once to LinkedIn, Seek,
+   Indeed, Reddit and X in the LaunchPAD Chrome window.
+
+After an update, LaunchPAD rebuilds its website by itself on the next start.
+Stop the background engine: `./scripts/autostart-mac.sh remove`.
 
 **Gmail:** Google Cloud Console → new project → enable the Gmail API → OAuth consent
 screen (External; publish it to *In production* so sign-in doesn't expire weekly) →
@@ -83,10 +81,13 @@ into this folder → Settings, Connections, Connect Gmail.
 ## Rules LaunchPAD follows
 
 - Every document and answer comes only from your profile. Unknown means it asks you.
-- The Runner never submits on LinkedIn, Seek or Indeed (their terms forbid bots). Those
-  forms open prefilled for you.
+- LinkedIn, Seek, Indeed and Jora are only used to find jobs. LaunchPAD applies on the
+  employer's own careers page (Greenhouse, Lever, Ashby, SmartRecruiters, Workable by itself;
+  Workday, PageUp and other company forms prefilled for you to submit), or by email when the
+  employer's only route is an address. Jobs with no direct route are listed, not applied to.
 - No CAPTCHA solving. A human check gets handed to you with a phone alert.
-- Emails, posts and replies are sent only after you approve each one. Emails are capped
+- Emails, posts and replies are sent only after you approve each one, unless you switch on
+  autopilot for a site or "send application emails without asking". Emails are capped
   per day, and each forum gets at most one post every 21 days.
 - Your data stays on your Mac (`data/`, private to your user). The website only answers
   this computer.

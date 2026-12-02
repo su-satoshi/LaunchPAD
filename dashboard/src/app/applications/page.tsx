@@ -67,8 +67,11 @@ function ItemRow({ q, open, onToggle }: { q: QueueItem; open: boolean; onToggle:
         <div className="border-t border-line bg-raised/60 px-5 py-4 sm:pl-[92px]">
           {q.message && <p className="text-sm">{q.message}</p>}
           {j.reasons.length > 0 && <p className="mt-1 text-sm text-muted">Why it fits: {j.reasons.join("; ")}</p>}
+          {j.route_note && <p className="mt-1 text-sm text-muted">How: {q.mode === "email" ? `by email to ${j.route_email}` : j.route_note}{j.source && `. Found on ${j.source}.`}</p>}
           <div className="mt-3 flex flex-wrap gap-2">
-            {j.apply_url && <a className="btn-quiet" href={j.apply_url} target="_blank" rel="noreferrer noopener"><ExternalLink size={14} />Job ad</a>}
+            {j.url && <a className="btn-quiet" href={j.url} target="_blank" rel="noreferrer noopener"><ExternalLink size={14} />Job ad</a>}
+            {j.route_url && <a className="btn-quiet" href={j.route_url} target="_blank" rel="noreferrer noopener"><ExternalLink size={14} />Company page</a>}
+            {q.mode === "email" && q.status === "needs_you" && <a className="btn-primary" href="/inbox?tab=cold">Approve the email</a>}
             {q.has_screenshot && <a className="btn-quiet" href={`/api/files/screenshot/${q.id}`} target="_blank" rel="noreferrer"><ImageIcon size={14} />Screenshot</a>}
             {q.status === "planned" && <button className="btn-primary" onClick={() => act.mutate("run")}>Apply now</button>}
             {q.status === "needs_you" && ["captcha", "login"].includes(q.blocker) && (

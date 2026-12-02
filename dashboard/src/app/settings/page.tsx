@@ -319,9 +319,11 @@ function PreferencesTab() {
           <Num label="End hour" value={p.runner.window_end} onChange={(n) => upd(["runner", "window_end"], n)} />
           <Num label="Per company, per week" value={p.runner.company_weekly_cap} onChange={(n) => upd(["runner", "company_weekly_cap"], n)} />
           <Num label="Most per hour" value={p.runner.max_per_hour} onChange={(n) => upd(["runner", "max_per_hour"], n)} />
-          <Num label="Forms for you, per day" value={p.runner.max_assisted_per_day} onChange={(n) => upd(["runner", "max_assisted_per_day"], n)} hint="LinkedIn, Seek, Workday" />
+          <Num label="Forms for you, per day" value={p.runner.max_assisted_per_day} onChange={(n) => upd(["runner", "max_assisted_per_day"], n)} hint="Company sites that need you to submit (Workday, PageUp)" />
           <Num label="Minimum fit (0 to 1)" value={p.runner.min_score} step={0.05} onChange={(n) => upd(["runner", "min_score"], n)} />
           <Num label="Ignore ads older than (days)" value={p.runner.max_job_age_days} onChange={(n) => upd(["runner", "max_job_age_days"], n)} />
+          <label className="flex items-start gap-2 text-sm sm:col-span-3"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#6C2BD9]" checked={!!p.runner.email_without_asking} onChange={(e) => upd(["runner", "email_without_asking"], e.target.checked)} />
+            <span>Send application emails without asking<span className="block text-xs text-muted">When an employer can only be applied to by email. Off: each one waits in Email for your approval. Only in live mode, within the daily email limit.</span></span></label>
           <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" className="h-4 w-4 accent-[#6C2BD9]" checked={p.runner.adaptive} onChange={(e) => upd(["runner", "adaptive"], e.target.checked)} />Adjust the target weekly from results</label>
         </div>
       </Section>
@@ -341,51 +343,149 @@ function PreferencesTab() {
 }
 
 // ── Sources ─────────────────────────────────────────────────────────────────
-const MODE_HELP: Record<string, string> = { auto: "Apply for me", assisted: "You press Submit", search: "Find only", off: "Off" };
+
+type Src = any;
+const KIND_LABEL: Record<string, string> = { jobspy: "Job board", seek: "Job board", browser: "Job board or page", ats: "Company careers feed", platform: "Sign-up" };
+const BOARDS_ONLY = ["linkedin", "seek", "indeed", "jora"];
+
+function SourceRow({ d }: { d: Src }) {
+  const qc = useQueryClient();
+  const refresh = () => qc.invalidateQueries({ queryKey: ["dirs"] });
+  const [test, setTest] = useState<any>(null);
+  const upd = useMutation({ mutationFn: (body: any) => api.put(`/settings/directories/${d.id}`, body), onSuccess: refresh, onError: (e: Error) => toast.error(e.message) });
+  const del = useMutation({ mutationFn: () => api.del(`/settings/directories/${d.id}`), onSuccess: () => { toast("Removed"); refresh(); } });
+  const run = useMutation({ mutationFn: () => api.post<any>(`/settings/directories/${d.id}/test`), onSuccess: setTest, onError: (e: Error) => toast.error(e.message) });
+  const board = BOARDS_ONLY.includes(d.name.toLowerCase());
+  return (
+    <li className="border-b border-line last:border-b-0">
+      <div className="flex flex-wrap items-center gap-4 px-5 py-3.5">
+        <Toggle on={d.enabled && d.mode !== "off"} onChange={(v) => upd.mutate(v ? { enabled: true, mode: d.mode === "off" ? "search" : d.mode } : { enabled: false })} label={`Use ${d.name}`} />
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">{d.name}</p>
+          <p className="truncate text-sm text-muted">
+            {d.kind === "ats" ? `${d.config.ats} careers feed: applies directly` : board ? "Finds jobs only. Applies on the company's site or by email" : KIND_LABEL[d.kind] ?? d.kind}
+            {d.lanes?.length === 1 && (d.lanes[0] === "coach" ? ", IT jobs" : ", Auto-apply")}
+            {d.last_run_at && `, ${d.last_count} new ${ago(d.last_run_at)}`}
+          </p>
+          {d.last_error && <p className="truncate text-sm text-bad">Last run: {d.last_error}</p>}
+        </div>
+        <button className="btn-quiet" onClick={() => run.mutate()} disabled={run.isPending}>{run.isPending ? "Testing..." : "Test"}</button>
+        <button className="btn-ghost px-2" aria-label={`Remove ${d.name}`} onClick={() => { if (window.confirm(`Remove ${d.name}?`)) del.mutate(); }}><Trash2 size={15} /></button>
+      </div>
+      {test && (
+        <div className={clsx("mx-5 mb-4 rounded-xl px-4 py-3 text-sm", test.ok ? "bg-tint text-purpledark" : "bg-[#FDF0F2] text-bad")}>
+          {test.ok ? <>Found {test.count} job{test.count === 1 ? "" : "s"}{test.query && <> for "{test.query}"</>}:
+            <ul className="mt-1 list-disc pl-5">{test.sample.map((j: any, i: number) => <li key={i}>{j.title}{j.company && j.company !== "Unknown" && `, ${j.company}`}</li>)}</ul></>
+            : <>Nothing found{test.query && <> for "{test.query}"</>}. {test.detail || "The search URL may be wrong, or the site needs you signed in (Connections > Sign in once)."}</>}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function LanePick({ lanes, setLanes }: { lanes: string[]; setLanes: (l: string[]) => void }) {
+  return (
+    <div className="flex flex-wrap gap-4 text-sm">
+      {([["runner", "Auto-apply (part-time, casual, volunteer)"], ["coach", "IT jobs"]] as const).map(([k, l]) => (
+        <label key={k} className="flex items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-[#6C2BD9]" checked={lanes.includes(k)}
+          onChange={(e) => setLanes(e.target.checked ? [...lanes, k] : lanes.filter((x) => x !== k))} />{l}</label>
+      ))}
+    </div>
+  );
+}
+
+function AddSource() {
+  const qc = useQueryClient();
+  const refresh = () => { qc.invalidateQueries({ queryKey: ["dirs"] }); qc.invalidateQueries({ queryKey: ["presets"] }); };
+  const [tab, setTab] = useState<"popular" | "board" | "company" | "list">("popular");
+  const [f, setF] = useState({ name: "", url: "", queries: "", text: "" });
+  const [lanes, setLanes] = useState<string[]>(["runner", "coach"]);
+  const presets = useQuery({ queryKey: ["presets"], queryFn: () => api.get<any[]>("/settings/source-presets") });
+  const done = (msg: string) => { toast.success(msg); setF({ name: "", url: "", queries: "", text: "" }); refresh(); };
+  const preset = useMutation({ mutationFn: (name: string) => api.post("/settings/directories/preset", { name }), onSuccess: (_, n) => done(`Added ${n}. Press Test to check it.`), onError: (e: Error) => toast.error(e.message) });
+  const board = useMutation({ mutationFn: () => api.post("/settings/directories/board", { name: f.name, url: f.url, lanes, queries: f.queries.split(",").map((x) => x.trim()).filter(Boolean) }),
+    onSuccess: () => done(`Added ${f.name}. Press Test to check it.`), onError: (e: Error) => toast.error(e.message) });
+  const company = useMutation({ mutationFn: () => api.post<any>("/settings/directories", { name: f.name, url: f.url, lanes }),
+    onSuccess: (d) => done(d.kind === "ats" ? `Found ${f.name}'s ${d.config.ats} job feed` : `Added ${f.name} as a page to read`), onError: (e: Error) => toast.error(e.message) });
+  const bulk = useMutation({ mutationFn: () => api.post<any>("/settings/directories/bulk", { text: f.text, lanes }),
+    onSuccess: (r) => done(`Added ${r.added} (${r.feeds} with a careers feed)${r.skipped.length ? `, skipped ${r.skipped.length}` : ""}`), onError: (e: Error) => toast.error(e.message) });
+  const groups = (presets.data ?? []).reduce<Record<string, any[]>>((m, p) => ({ ...m, [p.group]: [...(m[p.group] ?? []), p] }), {});
+
+  return (
+    <div className="panel p-5">
+      <Tabs value={tab} onChange={setTab} tabs={[{ value: "popular", label: "Popular boards" }, { value: "board", label: "Custom job board" },
+        { value: "company", label: "Company careers page" }, { value: "list", label: "List of websites" }]} />
+      {tab === "popular" && (
+        <div className="grid gap-5 sm:grid-cols-2">
+          {Object.entries(groups).map(([g, list]) => (
+            <div key={g}>
+              <p className="mb-2 text-sm font-medium">{g}</p>
+              <ul className="flex flex-col gap-2">{list.map((p) => (
+                <li key={p.name} className="flex items-center justify-between gap-3 rounded-xl bg-raised px-3.5 py-2.5 text-sm">
+                  <span className="min-w-0"><span className="block truncate font-medium">{p.name}</span>
+                    <span className="block text-xs text-muted">{p.lanes.length === 2 ? "Both" : p.lanes[0] === "coach" ? "IT jobs" : "Auto-apply"}</span></span>
+                  {p.added ? <span className="chip border-tintline bg-tint text-purpledark"><Check size={12} />Added</span>
+                    : <button className="btn-quiet" onClick={() => preset.mutate(p.name)} disabled={preset.isPending}><Plus size={14} />Add</button>}
+                </li>))}</ul>
+            </div>
+          ))}
+        </div>
+      )}
+      {tab === "board" && (
+        <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); board.mutate(); }}>
+          <p className="text-sm text-muted">Search for anything on the board, then copy the results page address and replace your search words with <code className="rounded bg-raised px-1">{"{q}"}</code>. Example: https://web3.career/{"{slug}"}-jobs or https://site.com/jobs?keywords={"{q}"}. A page without {"{q}"} is read as it is.</p>
+          <div className="grid gap-4 sm:grid-cols-[200px_1fr]">
+            <Field label="Name"><input className="input" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Web3.career" /></Field>
+            <Field label="Search page URL"><input className="input" required value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://site.com/jobs?keywords={q}" /></Field>
+          </div>
+          <Field label="Searches to run here" hint="Optional, comma separated. Leave empty to use the searches from your job groups.">
+            <input className="input" value={f.queries} onChange={(e) => setF({ ...f, queries: e.target.value })} placeholder="security, support, designer" /></Field>
+          <LanePick lanes={lanes} setLanes={setLanes} />
+          <div><button className="btn-primary" disabled={board.isPending}>Add job board</button></div>
+        </form>
+      )}
+      {tab === "company" && (
+        <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); company.mutate(); }}>
+          <p className="text-sm text-muted">Paste a company's careers page. Greenhouse, Lever, SmartRecruiters, Ashby, Workable and Workday are read directly and applied to on the company's own form.</p>
+          <div className="grid gap-4 sm:grid-cols-[200px_1fr]">
+            <Field label="Company"><input className="input" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="CyberCX" /></Field>
+            <Field label="Careers page URL"><input className="input" required value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://jobs.lever.co/company" /></Field>
+          </div>
+          <LanePick lanes={lanes} setLanes={setLanes} />
+          <div><button className="btn-primary" disabled={company.isPending}>Add company</button></div>
+        </form>
+      )}
+      {tab === "list" && (
+        <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); bulk.mutate(); }}>
+          <p className="text-sm text-muted">One website per line: a company careers page, a job board listing, or a directory page. Add a name first if you like: <code className="rounded bg-raised px-1">CyberCX, https://cybercx.com.au/careers</code></p>
+          <textarea className="input min-h-[160px] font-mono text-[13px]" required value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })}
+            placeholder={"https://jobs.lever.co/canva\nTelstra, https://careers.telstra.com\nhttps://www.ethicaljobs.com.au/members"} />
+          <LanePick lanes={lanes} setLanes={setLanes} />
+          <div><button className="btn-primary" disabled={bulk.isPending}>Add all</button></div>
+        </form>
+      )}
+    </div>
+  );
+}
 
 function SourcesTab() {
-  const qc = useQueryClient();
-  const { data } = useQuery({ queryKey: ["dirs"], queryFn: () => api.get<any[]>("/settings/directories") });
-  const [name, setName] = useState("");
-  const [url, setUrl] = useState("");
-  const refresh = () => qc.invalidateQueries({ queryKey: ["dirs"] });
-  const upd = useMutation({ mutationFn: ([id, body]: [number, any]) => api.put(`/settings/directories/${id}`, body), onSuccess: refresh, onError: (e: Error) => toast.error(e.message) });
-  const del = useMutation({ mutationFn: (id: number) => api.del(`/settings/directories/${id}`), onSuccess: refresh });
-  const add = useMutation({ mutationFn: () => api.post<any>("/settings/directories", { name, url }),
-    onSuccess: (d) => { toast.success(d.kind === "ats" ? `Found their ${d.config.ats} job feed` : "Added as a page to read"); setName(""); setUrl(""); refresh(); },
-    onError: (e: Error) => toast.error(e.message) });
+  const { data } = useQuery({ queryKey: ["dirs"], queryFn: () => api.get<Src[]>("/settings/directories") });
   if (!data) return <Loading />;
-  const boards = data.filter((d) => d.kind !== "platform");
+  const sources = data.filter((d) => d.kind !== "platform");
   const platforms = data.filter((d) => d.kind === "platform");
   return (
     <div className="max-w-4xl">
-      <Section title="Where LaunchPAD looks" className="mt-0" note="LinkedIn, Seek and Indeed don't allow automated applying, so the most they can be is 'You press Submit'.">
-        <ul className="panel">{boards.map((d) => (
-          <li key={d.id} className="row flex-wrap">
-            <input type="checkbox" className="h-4 w-4 accent-[#6C2BD9]" checked={d.enabled} onChange={(e) => upd.mutate([d.id, { enabled: e.target.checked }])} aria-label={`Use ${d.name}`} />
-            <div className="min-w-0 flex-1">
-              <p className="font-medium">{d.name}</p>
-              <p className="truncate text-sm text-muted">{d.notes || d.kind}{d.last_run_at && `, ${d.last_count} new ${ago(d.last_run_at)}`}</p>
-              {d.last_error && <p className="truncate text-sm text-bad">Last run: {d.last_error}</p>}
-            </div>
-            <select className="input w-44" value={d.mode} onChange={(e) => upd.mutate([d.id, { mode: e.target.value }])}>
-              {["auto", "assisted", "search", "off"].map((m) => <option key={m} value={m}>{MODE_HELP[m]}</option>)}
-            </select>
-            {d.kind === "ats" && <button className="btn-ghost px-2" aria-label="Remove" onClick={() => del.mutate(d.id)}><Trash2 size={15} /></button>}
-          </li>))}</ul>
+      <Section title="Add a source" className="mt-0" note="Job boards only find jobs. LaunchPAD applies on the employer's own careers page, or by email.">
+        <AddSource />
       </Section>
-      <Section title="Add a company" note="Paste its careers page. LaunchPAD recognises Greenhouse, Lever, SmartRecruiters, Ashby, Workable and Workday and reads their job feed directly.">
-        <form className="panel flex flex-wrap items-end gap-3 p-5" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
-          <Field label="Company"><input className="input w-48" value={name} onChange={(e) => setName(e.target.value)} placeholder="JB Hi-Fi" /></Field>
-          <div className="min-w-[260px] flex-1"><Field label="Careers page URL"><input className="input" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" /></Field></div>
-          <button className="btn-primary" disabled={!name || !url || add.isPending}>Add</button>
-        </form>
+      <Section title="Your sources" note={`${sources.filter((d) => d.enabled && d.mode !== "off").length} of ${sources.length} switched on`}>
+        <ul className="panel">{sources.map((d) => <SourceRow key={d.id} d={d} />)}</ul>
       </Section>
       {platforms.length > 0 && (
         <Section title="Sign up once" note="Data-annotation platforms take one sign-up, not daily applications.">
           <ul className="panel">{platforms.map((d) => (
             <li key={d.id} className="row"><span className="flex-1 font-medium">{d.name}</span>
-              <a className="text-sm underline" href={d.config.url} target="_blank" rel="noreferrer noopener">Open sign-up</a></li>))}</ul>
+              <a className="text-sm font-medium text-purple hover:underline" href={d.config.url} target="_blank" rel="noreferrer noopener">Open sign-up</a></li>))}</ul>
         </Section>
       )}
     </div>
@@ -449,7 +549,7 @@ function Inner() {
     <div>
       <PageHead title="Settings" />
       <Tabs value={tab} onChange={setTab} tabs={[{ value: "profile", label: "Profile" }, { value: "preferences", label: "Preferences" },
-        { value: "sources", label: "Job sites" }, { value: "connections", label: "Connections" }]} />
+        { value: "sources", label: "Sources" }, { value: "connections", label: "Connections" }]} />
       {tab === "profile" && <ProfileTab />}
       {tab === "preferences" && <PreferencesTab />}
       {tab === "sources" && <SourcesTab />}

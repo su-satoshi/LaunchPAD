@@ -76,6 +76,8 @@ def _store(db: Session, d: Directory, raw: RawJob, prefs: dict) -> Job | None:
     existing = db.scalar(select(Job).where(Job.key == key))
     if existing:
         # Prefer the copy you can apply to directly (an ATS link beats a job-board link)
+        if raw.company_site and not existing.company_site:
+            existing.company_site = (safe_http_url(raw.company_site) or "")[:300]
         if raw.ats and not existing.ats:
             existing.ats, existing.apply_url, existing.directory_id = raw.ats, raw.apply_url or url, d.id
         return None
@@ -84,7 +86,8 @@ def _store(db: Session, d: Directory, raw: RawJob, prefs: dict) -> Job | None:
     job = Job(key=key, source=d.name, directory_id=d.id, url=url, apply_url=apply_url, ats=ats,
               title=raw.title.strip()[:300], company=(raw.company or "Unknown").strip()[:200],
               company_key=company_key(raw.company), location=(raw.location or "").strip()[:200],
-              description=raw.description or "", posted_at=raw.posted_at)
+              description=raw.description or "", posted_at=raw.posted_at,
+              company_site=(safe_http_url(raw.company_site) or "")[:300])
     job.job_type = detect_job_type(raw.title, raw.job_type_hint, "")
     pay = parse_pay(f"{raw.pay_text} {raw.title}", prefs["pay"]["hours_per_year"])
     job.pay_min, job.pay_max, job.pay_period, job.pay_hourly = pay.min, pay.max, pay.period, pay.hourly
@@ -185,6 +188,12 @@ async def run_search(directory_ids: list[int] | None = None) -> dict:
                 totals["score"] = score_pending(db)
             except Exception as e:
                 totals["errors"].append(f"scoring: {e}")
+            _status["stage"] = "finding where to apply (company sites and emails)"
+            from launchpad.discovery.route import resolve_pending
+            try:
+                totals["routes"] = await resolve_pending(db)
+            except Exception as e:
+                totals["errors"].append(f"routes: {e}")
             log_event(db, "search", f"Search: {totals['new']} new, {totals['to_score']} worth scoring, "
                                     f"{totals['filtered']} filtered out by rules", **{k: v for k, v in totals.items()
                                                                                       if k != "errors"})

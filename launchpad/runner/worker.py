@@ -31,8 +31,9 @@ def runner_mode(db: Session) -> str:
 
 
 def job_dict(job: Job) -> dict:
+    # Apply on the employer's own page when one was found; never through a job board
     return {"id": job.id, "title": job.title, "company": job.company, "url": job.url,
-            "apply_url": job.apply_url, "ats": job.ats, "description": job.description}
+            "apply_url": job.route_url or job.apply_url, "ats": job.ats, "description": job.description}
 
 
 def resume_for(m: dict, job: Job, prefs: dict) -> Path | None:
@@ -119,9 +120,22 @@ async def process(item_id: int, *, submit: bool | None = None, keep_open_minutes
                 return {"status": "skipped", "message": why}
         prefs = get_prefs(db)
         m = master(db)
-        resume = resume_for(m, job, prefs)
         if submit is None:
             submit = runner_mode(db) == "live"
+        if item.mode == "email":
+            from launchpad.runner.email_apply import apply_by_email
+            status, message = await apply_by_email(db, item, live=submit)
+            item.status, item.message = status, message
+            item.blocker = "email" if status == "needs_you" else ""
+            if status == "applied":
+                job.status, job.applied_at, job.applied_via = "applied", utcnow(), "email"
+            elif status == "filled_dry_run":
+                job.status = "dry_run"
+            elif status == "needs_you":
+                job.status = "needs_you"
+            db.commit()
+            return {"status": item.status, "message": item.message}
+        resume = resume_for(m, job, prefs)
         try:
             res = await apply_to_job(job_dict(job), m, resume, submit=submit,
                                      cover_pdf_factory=cover_factory(m, job), keep_open_minutes=keep_open_minutes,

@@ -42,6 +42,11 @@ fi
 echo "Installing and building the website (a few minutes the first time)..."
 (cd dashboard && npm install --no-fund --no-audit --silent && npm run build >/dev/null)
 .venv/bin/launchpad setup || true
+
+echo "Making the LaunchPAD app and starting it in the background (and at every login)..."
+./scripts/autostart-mac.sh
+./scripts/make-mac-app.sh
 echo
-echo "Done. Double-click 'Start LaunchPAD.command' to run it."
+echo "Done. Open LaunchPAD from Applications (or Launchpad / Spotlight). Drag it to the Dock to keep it there."
+open -a LaunchPAD 2>/dev/null || open "$HOME/Applications/LaunchPAD.app" 2>/dev/null || true
 read -r -p "Press Return to close"

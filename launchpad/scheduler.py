@@ -9,6 +9,7 @@ The daily rhythm (Melbourne time by default):
   every 30 min      Inbox sync; reminders every 15 min
   09:00             follow-up reminders / drafts
   12:00             referral-thread replies (drafts)
+  every 20 min      find where to apply (company careers system, company site or email), then plan
   every 6 hours     Social: find hiring posts, draft replies (autopilot posts where you switched it on)
   every 2 hours     replies to your posts, comments and cold emails
   00:05             roll yesterday's unsent items back into the pool
@@ -127,6 +128,20 @@ async def _referral_replies():
         logger.warning(f"referral replies: {e}")
 
 
+async def _routes():
+    """Jobs scored since the last search: find where to apply, then top up today's plan."""
+    from launchpad.discovery.route import resolve_pending
+    db = SessionLocal()
+    try:
+        counts = await resolve_pending(db)
+        if counts:
+            _plan(db)
+    except Exception as e:
+        logger.warning(f"routes: {e}")
+    finally:
+        db.close()
+
+
 async def _social_scan():
     from launchpad.coach.social import scan_all
     try:
@@ -161,6 +176,7 @@ def start() -> None:
     sch.add_job(_db_job(_reminders), IntervalTrigger(minutes=15), id="reminders")
     sch.add_job(_db_job(_follow_ups), CronTrigger(hour=9, minute=0, timezone=tz), id="follow_ups")
     sch.add_job(_referral_replies, CronTrigger(hour=12, minute=0, timezone=tz), id="referral_replies")
+    sch.add_job(_routes, IntervalTrigger(minutes=20), id="routes", max_instances=1, coalesce=True)
     sch.add_job(_social_scan, IntervalTrigger(hours=6, jitter=900), id="social_scan", max_instances=1)
     sch.add_job(_reply_check, IntervalTrigger(hours=2, jitter=300), id="reply_check", max_instances=1)
     sch.add_job(_db_job(_roll), CronTrigger(hour=0, minute=5, timezone=tz), id="rollover")

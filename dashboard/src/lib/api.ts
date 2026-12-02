@@ -43,7 +43,8 @@ export type Job = {
   pay_hourly: number | null; pay_min: number | null; pay_max: number | null; pay_period: string;
   status: string; filter_reason: string; score: number | null; reasons: string[]; posted_at: string | null;
   found_at: string | null; applied_at: string | null; applied_via: string; outcome: string;
-  safety_flags: string[]; has_pack: boolean; description?: string; score_detail?: Record<string, unknown>;
+  safety_flags: string[]; has_pack: boolean; description?: string;
+  route: string; route_url: string | null; route_email: string; route_note: string; company_site: string | null; score_detail?: Record<string, unknown>;
 };
 export type QueueItem = {
   id: number; job: Job; planned_for: string; status: string; mode: string; attempts: number; message: string;
