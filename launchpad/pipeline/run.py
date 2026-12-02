@@ -53,6 +53,10 @@ def _queries_for(d: Directory, prefs: dict) -> list[str]:
     for cat in enabled_categories(prefs):
         if cat["lane"] in (d.lanes or ["runner", "coach"]):
             qs += cat.get("queries", [])
+    from launchpad.pipeline.prefs import active_season, lane_on
+    season = active_season(prefs)
+    if season and "runner" in (d.lanes or ["runner"]) and lane_on(prefs, "runner"):
+        qs = list(season.get("queries") or []) + qs          # seasonal searches first
     return qs
 
 

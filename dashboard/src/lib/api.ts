@@ -90,7 +90,30 @@ export type Dashboard = {
   coach: { sessions_30d: number; avg_score: number | null; upcoming: Reminder[] };
   costs: { month: CostMonth; unit: CostUnit; top: { name: string; usd: number; calls: number }[] };
   insights: Insight[];
+  signals: { week: number; drafted: number; top: { id: number; company: string; kind: string; score: number }[] };
+  grads: { id: number; name: string; state: string; days: number | null; opens?: string; closes?: string }[];
+  agencies_due: string[]; season: string | null; paused: boolean;
 };
+export type Signal = {
+  id: number; company: string; kind: string; title: string; url: string | null; source: string; published_at: string | null;
+  score: number; why: string; domain: string; email: string; careers_url: string | null; outreach_id: number | null;
+  status: string; created_at: string;
+};
+export type GradWindow = { state: "open" | "soon" | "later" | "unknown"; opens?: string; closes?: string; days?: number };
+export type Grad = {
+  id: number; name: string; org: string; group: string; url: string | null; opens: string; closes: string; confirmed: boolean;
+  eligibility: string; streams: string; status: string; job_id: number | null; page_state: string; checked_at: string | null;
+  notes: string; window: GradWindow;
+};
+export type Agency = {
+  id: number; name: string; focus: string; url: string | null; search_url: string; registered_at: string | null;
+  consultant: string; consultant_email: string; refresh_days: number; last_update_at: string | null; watching: boolean;
+  directory_id: number | null; notes: string; enabled: boolean; update_due: boolean;
+};
+export type Season = { name: string; start: string; end: string; boost: number; queries: string[] };
+export type Checklist = { items: { key: string; label: string; href: string; done: boolean; manual?: boolean }[];
+  done: number; total: number; dismissed: boolean };
+export type PipeCol = { key: string; label: string; jobs: Job[] };
 export type CostMonth = { spent: number; cap: number; projected: number; left: number; pct: number; days_left: number; on_track: boolean };
 export type CostUnit = { per_application: number | null; per_pack: number | null; per_interview: number | null;
   per_message: number | null; applied: number; packs: number; interviews: number; messages: number };

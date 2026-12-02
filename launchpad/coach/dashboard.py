@@ -88,6 +88,24 @@ def dashboard(db: Session) -> dict:
 
     costs = cost_report(db)
 
+    # opportunities: hiring signals, graduate programs, agencies, busy season
+    from launchpad.coach.agencies import due as agency_due
+    from launchpad.coach.grads import window
+    from launchpad.coach.outreach import paused
+    from launchpad.db import Agency, GradProgram, Signal
+    from launchpad.pipeline.prefs import active_season
+    sig_new = list(db.scalars(select(Signal).where(Signal.status.in_(("new", "drafted", "watching")),
+                                                   Signal.created_at >= d7).order_by(Signal.score.desc())))
+    grads_soon = []
+    for p in db.scalars(select(GradProgram).where(GradProgram.status != "hidden")):
+        w = window(p)
+        if w.get("state") == "open" or (w.get("days") is not None and w["days"] <= 120):
+            grads_soon.append({"id": p.id, "name": p.name, "state": w["state"], "days": w.get("days"),
+                               "opens": w.get("opens"), "closes": w.get("closes")})
+    grads_soon.sort(key=lambda x: (x["state"] != "open", x["days"] or 0))
+    agencies_due = [a.name for a in db.scalars(select(Agency).where(Agency.enabled.is_(True))) if agency_due(a)]
+    season = active_season(prefs)
+
     data = {
         "mode": runner_mode(db),
         "lanes": lanes,
@@ -111,6 +129,12 @@ def dashboard(db: Session) -> dict:
         "coach": {"sessions_30d": len(sessions), "avg_score": round(sum(scored) / len(scored), 1) if scored else None,
                   "upcoming": upcoming},
         "costs": {"month": costs["month"], "unit": costs["unit"], "top": costs["by_group"][:3]},
+        "signals": {"week": len(sig_new), "drafted": sum(1 for x in sig_new if x.status == "drafted"),
+                    "top": [{"id": x.id, "company": x.company, "kind": x.kind, "score": x.score} for x in sig_new[:3]]},
+        "grads": grads_soon[:5],
+        "agencies_due": agencies_due,
+        "season": season["name"] if season else None,
+        "paused": paused(db),
     }
     data["insights"] = insights(data)
     return data
@@ -123,6 +147,21 @@ def insights(d: dict) -> list[dict]:
     def add(tone: str, text: str, href: str = "", weight: int = 0):
         out.append({"tone": tone, "text": text, "href": href, "w": weight})
 
+    if d.get("paused"):
+        add("act", "Everything is paused: no applications, posts or emails are going out.", "/", 110)
+    for g in d.get("grads", [])[:2]:
+        if g["state"] == "open":
+            add("act", f"{g['name']} is open, closing in {g['days']} days.", "/grads", 92)
+        elif g["days"] is not None and g["days"] <= 14:
+            add("act", f"{g['name']} opens in {g['days']} days. Your application is being prepared.", "/grads", 75)
+    if d.get("signals", {}).get("drafted"):
+        n = d["signals"]["drafted"]
+        add("act", f"{n} compan{'ies look' if n > 1 else 'y looks'} set to hire. Cold emails are drafted.", "/signals", 68)
+    if d.get("agencies_due"):
+        add("act", f"Time to update your profile with {', '.join(d['agencies_due'][:3])}.", "/agencies", 40)
+    if d.get("season"):
+        add("good", f"{d['season']} season: the daily target is raised and seasonal searches are on.",
+            "/settings?tab=preferences", 20)
     if d["checks"]:
         add("act", f"{d['checks']} application{'s are' if d['checks'] > 1 else ' is'} stuck on a CAPTCHA or sign-in. "
                    "Solve them so the bot can finish.", "/checks", 100)

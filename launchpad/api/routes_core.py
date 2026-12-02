@@ -13,6 +13,7 @@ from launchpad import __version__
 from launchpad.api import serialize as S
 from launchpad.config import get_settings
 from launchpad.db import Event, InboxItem, Job, Outreach, Pack, QueueItem, Reminder, get_db
+from launchpad.security.urls import safe_http_url
 from launchpad.util import local_now, spawn, to_utc_naive, utcnow
 
 router = APIRouter()
@@ -137,6 +138,112 @@ async def trigger_search():
 def get_search_status():
     from launchpad.pipeline.run import search_status
     return search_status()
+
+
+@router.get("/pause")
+def pause_state(db: Session = Depends(get_db)):
+    from launchpad.coach.outreach import paused
+    from launchpad.db import kv_get
+    p = kv_get(db, "paused")
+    return {"paused": paused(db), "until": p.get("until") if paused(db) else None}
+
+
+@router.put("/pause")
+def set_pause(body: dict, db: Session = Depends(get_db)):
+    """Pause everything: applications, posts and emails stop until you resume (or until `hours` pass)."""
+    from datetime import timedelta
+
+    from launchpad.db import kv_set, log_event
+    on = bool(body.get("paused"))
+    hours = body.get("hours")
+    until = (utcnow() + timedelta(hours=float(hours))).isoformat() if on and isinstance(hours, (int, float)) \
+        and 0 < hours <= 24 * 14 else None
+    kv_set(db, "paused", {"on": on, "until": until})
+    log_event(db, "settings", "Everything paused" if on else "Resumed")
+    db.commit()
+    return {"paused": on, "until": until}
+
+
+PIPE = [("applied", "Applied"), ("assessment", "Test or assessment"), ("interview", "Interview"), ("offer", "Offer"),
+        ("rejected", "Closed")]
+
+
+@router.get("/pipeline")
+def pipeline(days: int = Query(60, ge=7, le=365), db: Session = Depends(get_db)):
+    """Every application from the last `days`, by stage (moved by inbox updates or by you)."""
+    from datetime import timedelta
+    since = utcnow() - timedelta(days=days)
+    jobs = list(db.scalars(select(Job).where(Job.applied_at >= since).order_by(Job.applied_at.desc()).limit(600)))
+    cols = {k: [] for k, _ in PIPE}
+    for j in jobs:
+        cols[j.outcome if j.outcome in cols else "applied"].append(S.job(j))
+    return [{"key": k, "label": label, "jobs": cols[k]} for k, label in PIPE]
+
+
+@router.post("/jobs/manual")
+def add_manual(body: dict, db: Session = Depends(get_db)):
+    """An application you made yourself, so the pipeline and the numbers are complete."""
+    import hashlib
+
+    from launchpad.pipeline.normalize import company_key
+    title, company = str(body.get("title") or "").strip()[:200], str(body.get("company") or "").strip()[:120]
+    if not title or not company:
+        raise HTTPException(422, "give the job title and the company")
+    url = safe_http_url(str(body.get("url") or "")) or ""
+    lane = body.get("lane") if body.get("lane") in ("runner", "coach") else "coach"
+    key = "manual:" + hashlib.sha256(f"{title}|{company}|{url}".lower().encode()).hexdigest()[:20]
+    if db.scalar(select(Job).where(Job.key == key)):
+        raise HTTPException(409, "already added")
+    j = Job(key=key, source="Applied myself", url=url, apply_url=url, title=title, company=company,
+            company_key=company_key(company), lane=lane, is_it=lane == "coach", status="applied",
+            applied_at=utcnow(), applied_via="manual", location=str(body.get("location") or "")[:120])
+    db.add(j)
+    db.commit()
+    return S.job(j)
+
+
+@router.get("/checklist")
+def checklist(db: Session = Depends(get_db)):
+    """First-run setup, in order. Done items tick themselves; a few you tick."""
+    from launchpad.coach.profile import is_ready, master
+    from launchpad.db import Directory, kv_get
+    from launchpad.inbox.gmail import gmail_ready
+    from launchpad.security import auth as A
+    s = get_settings()
+    ticks = kv_get(db, "checklist")
+    searched = db.scalar(select(func.count()).select_from(Directory).where(Directory.last_run_at.is_not(None))) or 0
+    from launchpad.runner.worker import runner_mode
+    items = [
+        {"key": "profile", "label": "Add your details or upload your resume", "href": "/settings?tab=profile",
+         "done": is_ready(master(db))},
+        {"key": "ai", "label": "Add your Anthropic API key (installer)", "href": "/settings?tab=connections",
+         "done": bool(s.anthropic_api_key)},
+        {"key": "gmail", "label": "Connect Gmail (replies, cold emails)", "href": "/settings?tab=connections",
+         "done": bool(gmail_ready())},
+        {"key": "phone", "label": "Get alerts on your phone (ntfy)", "href": "/settings?tab=connections",
+         "done": bool(s.ntfy_url)},
+        {"key": "signins", "label": "Sign in once to LinkedIn, Seek, Reddit and X in the LaunchPAD browser",
+         "href": "/social", "done": bool(ticks.get("signins")), "manual": True},
+        {"key": "security", "label": "Turn on sign-in and two-factor", "href": "/settings?tab=security",
+         "done": A.enabled(db) and bool((A.state(db).get("totp") or {}).get("enabled"))},
+        {"key": "search", "label": "Run the first search", "href": "/", "done": searched > 0},
+        {"key": "review", "label": "Check a few test-mode forms, then switch to live", "href": "/applications",
+         "done": runner_mode(db) == "live"},
+    ]
+    return {"items": items, "done": sum(i["done"] for i in items), "total": len(items),
+            "dismissed": bool(ticks.get("dismissed"))}
+
+
+@router.post("/checklist")
+def checklist_tick(body: dict, db: Session = Depends(get_db)):
+    from launchpad.db import kv_get, kv_set
+    ticks = kv_get(db, "checklist")
+    for k in ("signins", "dismissed"):
+        if k in body:
+            ticks[k] = bool(body[k])
+    kv_set(db, "checklist", ticks)
+    db.commit()
+    return ticks
 
 
 @router.get("/dashboard")

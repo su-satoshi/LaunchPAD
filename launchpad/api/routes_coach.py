@@ -195,17 +195,53 @@ def edit_outreach(oid: int, body: dict, db: Session = Depends(get_db)):
     return S.outreach(o)
 
 
+def _approve(db: Session, o: Outreach) -> None:
+    from datetime import timedelta
+
+    from launchpad.coach.outreach import UNDO_SECONDS, send_after_window
+    o.status = "approved"
+    o.send_after = utcnow() + timedelta(seconds=UNDO_SECONDS)
+    db.commit()
+    spawn(send_after_window(o.id))
+
+
 @router.post("/outreach/{oid}/approve")
 async def approve(oid: int, db: Session = Depends(get_db)):
-    """You approve: email is sent / post is published now."""
-    from launchpad.coach.outreach import deliver
+    """You approve: it goes out after a 30-second undo window."""
     o = db.get(Outreach, oid)
     if not o or o.status not in ("draft", "failed", "approved"):
         raise HTTPException(409, "not a draft")
-    o.status = "approved"
+    _approve(db, o)
+    return {**S.outreach(o), "undo_seconds": 30}
+
+
+@router.post("/outreach/approve-batch")
+async def approve_batch(body: dict, db: Session = Depends(get_db)):
+    """Approve several drafts at once (each still has the undo window)."""
+    ids = [i for i in (body.get("ids") or []) if isinstance(i, int)][:50]
+    done = []
+    for oid in ids:
+        o = db.get(Outreach, oid)
+        if o and o.status in ("draft", "failed"):
+            _approve(db, o)
+            done.append(oid)
+    return {"approved": done, "undo_seconds": 30}
+
+
+@router.post("/outreach/undo")
+def undo(body: dict, db: Session = Depends(get_db)):
+    """Undo approvals still inside their window: they go back to drafts."""
+    ids = [i for i in (body.get("ids") or []) if isinstance(i, int)][:50]
+    back = []
+    for oid in ids:
+        o = db.get(Outreach, oid)
+        if o and o.status == "approved" and o.send_after and o.send_after > utcnow():
+            o.status, o.send_after = "draft", None
+            back.append(oid)
     db.commit()
-    spawn(deliver(oid))
-    return S.outreach(o)
+    if ids and not back:
+        raise HTTPException(409, "Too late: it has already gone out")
+    return {"undone": back}
 
 
 @router.post("/outreach/{oid}/dismiss")

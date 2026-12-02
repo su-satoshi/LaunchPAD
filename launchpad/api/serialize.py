@@ -73,3 +73,24 @@ def directory(d: Directory) -> dict:
 
 def event(e: Event) -> dict:
     return {"id": e.id, "at": _t(e.at), "kind": e.kind, "message": e.message}
+
+
+def signal(x) -> dict:
+    return {"id": x.id, "company": x.company, "kind": x.kind, "title": x.title, "url": safe_http_url(x.url),
+            "source": x.source, "published_at": _t(x.published_at), "score": x.score, "why": x.why,
+            "domain": x.domain, "email": x.email, "careers_url": safe_http_url(x.careers_url),
+            "outreach_id": x.outreach_id, "status": x.status, "created_at": _t(x.created_at)}
+
+
+def grad(p, w: dict) -> dict:
+    return {"id": p.id, "name": p.name, "org": p.org, "group": p.group, "url": safe_http_url(p.url),
+            "opens": p.opens, "closes": p.closes, "confirmed": p.confirmed, "eligibility": p.eligibility,
+            "streams": p.streams, "status": p.status, "job_id": p.job_id, "page_state": p.page_state,
+            "checked_at": _t(p.checked_at), "notes": p.notes, "window": w}
+
+
+def agency(a, due: bool) -> dict:
+    return {"id": a.id, "name": a.name, "focus": a.focus, "url": safe_http_url(a.url), "search_url": a.search_url,
+            "registered_at": _t(a.registered_at), "consultant": a.consultant, "consultant_email": a.consultant_email,
+            "refresh_days": a.refresh_days, "last_update_at": _t(a.last_update_at), "watching": bool(a.directory_id),
+            "directory_id": a.directory_id, "notes": a.notes, "enabled": a.enabled, "update_due": due}

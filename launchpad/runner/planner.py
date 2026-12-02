@@ -31,6 +31,10 @@ def daily_target(db: Session, prefs: dict) -> int:
     r = prefs["runner"]
     adaptive = kv_get(db, "runner_target").get("target") if r.get("adaptive", True) else None
     target = int(adaptive or r["daily_target"])
+    from launchpad.pipeline.prefs import active_season
+    season = active_season(prefs)
+    if season:                                  # busy hiring season: apply to more, still within max_daily
+        target = round(target * float(season.get("boost", 1)))
     return max(int(r["min_daily"]), min(int(r["max_daily"]), target))
 
 

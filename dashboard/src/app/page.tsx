@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 import clsx from "clsx";
 import { ArrowUpRight, RefreshCw } from "lucide-react";
 import TodayStrip from "@/components/TodayStrip";
+import SetupChecklist from "@/components/Checklist";
 import { Bar, Loading, Stat, Toggle } from "@/components/ui";
 import { api, type Dashboard, type Today } from "@/lib/api";
 import { day, time } from "@/lib/format";
@@ -49,12 +50,7 @@ export default function DashboardPage() {
 
   return (
     <div>
-      {t && !t.profile_ready && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-tintline bg-tint px-5 py-4">
-          <p className="text-[15px] text-purpledark">Add your details first. Every application is written from your profile.</p>
-          <Link href="/settings?tab=profile" className="btn-primary">Set up profile</Link>
-        </div>
-      )}
+      <SetupChecklist />
 
       {/* today: the one bold panel */}
       <section className="rounded-3xl bg-ink p-6 text-white sm:p-8">
@@ -67,6 +63,8 @@ export default function DashboardPage() {
             <p className="mt-2 text-[15px] text-white/65">
               {lanes.runner ? `${d.today.planned} of ${d.today.target} auto-applications planned today, spread from 8am to 8pm.` : "Auto-apply is off."}
             </p>
+            {d.season && lanes.runner && <p className="mt-2 inline-flex rounded-full bg-white/10 px-3 py-1 text-xs text-white/80">{d.season} season: target raised, seasonal searches on</p>}
+            {d.paused && <p className="mt-2 inline-flex rounded-full bg-purple px-3 py-1 text-xs font-medium">Paused: nothing is going out</p>}
           </div>
           <div className="flex flex-col gap-2.5">
             {([["runner", "Auto-apply", "Part-time and casual"], ["coach", "IT jobs", "Tailored, you apply"]] as const).map(([k, name, note]) => (
@@ -132,6 +130,19 @@ export default function DashboardPage() {
             <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-ink" />Auto-apply</span>
             <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-purple" />IT jobs</span>
           </p>
+        </Card>
+
+        <Card title="Get ahead of the ads" href="/signals">
+          <ul className="flex flex-col gap-2.5 text-sm">
+            {d.grads.slice(0, 2).map((g) => (
+              <li key={g.id}><Link href="/grads" className="hover:text-purple"><span className="font-semibold">{g.name.split(" (")[0]}</span>{" "}
+                <span className="text-muted">{g.state === "open" ? `open, closes in ${g.days} days` : `opens in ${g.days} days`}</span></Link></li>
+            ))}
+            <li><Link href="/signals" className="hover:text-purple"><span className="font-semibold">{d.signals.week} hiring signal{d.signals.week === 1 ? "" : "s"}</span>{" "}
+              <span className="text-muted">this week{d.signals.top[0] ? `, best: ${d.signals.top[0].company}` : ""}</span></Link></li>
+            {d.agencies_due.length > 0 && <li><Link href="/agencies" className="hover:text-purple"><span className="font-semibold">Agency update due</span>{" "}
+              <span className="text-muted">{d.agencies_due.slice(0, 2).join(", ")}</span></Link></li>}
+          </ul>
         </Card>
 
         <Card title="Interview coach" href="/interview">

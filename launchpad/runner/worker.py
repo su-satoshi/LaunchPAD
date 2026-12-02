@@ -167,6 +167,9 @@ async def run_due() -> dict | None:
             from launchpad.runner.planner import due_item
             if not get_prefs(db).get("lanes", {}).get("runner", True):
                 return None
+            from launchpad.coach.outreach import paused
+            if paused(db):
+                return None
             item = due_item(db)
             item_id = item.id if item else None
         finally:

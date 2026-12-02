@@ -221,7 +221,8 @@ async def run_autopilot(platform: str, ids: list[int]) -> int:
     db = SessionLocal()
     try:
         prefs = get_prefs(db)["social"]
-        if not prefs.get("autopilot", {}).get(platform):
+        from launchpad.coach.outreach import paused
+        if not prefs.get("autopilot", {}).get(platform) or paused(db):
             return 0
         room = int(prefs.get("daily_cap", {}).get(platform, 3)) - auto_sent_today(db, platform)
         m = master(db)

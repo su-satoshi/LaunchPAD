@@ -4,7 +4,7 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { DraftCard, SentCard } from "@/components/Outreach";
+import { ApproveAll, DraftCard, SentCard } from "@/components/Outreach";
 import { Empty, Field, Loading, PageHead, Stat, Status, Tabs } from "@/components/ui";
 import { api, type Outreach, type Reminder } from "@/lib/api";
 import { ago, day, time } from "@/lib/format";
@@ -108,6 +108,7 @@ function Inner() {
 
       {tab === "cold" && (
         <div className="flex flex-col gap-6">
+          {drafts.length > 0 && <ApproveAll items={drafts} />}
           {drafts.length > 0 && <ul className="flex flex-col gap-3">{drafts.map((o) => <DraftCard key={o.id} o={o} />)}</ul>}
           {sent.length === 0 && drafts.length === 0 ? <Empty action={<button className="btn-primary" onClick={() => setTab("write")}>Write one</button>}>No cold emails yet. They're also drafted when an IT job ad lists an email address.</Empty> : (
             sent.length > 0 && <div><h2 className="h2 mb-3">Sent</h2><ul className="flex flex-col gap-3">{sent.map((o) => <SentCard key={o.id} o={o} />)}</ul></div>

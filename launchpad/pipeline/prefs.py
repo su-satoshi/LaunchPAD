@@ -61,6 +61,25 @@ DEFAULT_PREFS: dict[str, Any] = {
         "subreddits": [],                  # e.g. ["MelbourneJobs"] - rules are read before every post
         "min_days_between_posts": 21,
     },
+    # Busy hiring seasons for casual work: during each window the daily Auto-apply target is multiplied by
+    # boost (still capped at max_daily) and the extra searches run. MM-DD, every year.
+    "seasons": [
+        {"name": "Christmas casuals", "start": "09-15", "end": "11-30", "boost": 1.25, "enabled": True,
+         "queries": ["christmas casual", "seasonal casual retail", "christmas casual warehouse"]},
+        {"name": "Boxing Day and January sales", "start": "12-01", "end": "12-22", "boost": 1.1, "enabled": True,
+         "queries": ["casual retail summer", "boxing day casual"]},
+        {"name": "Back to school", "start": "01-05", "end": "01-31", "boost": 1.1, "enabled": True,
+         "queries": ["casual retail back to school"]},
+        {"name": "End-of-financial-year stocktake", "start": "05-20", "end": "06-30", "boost": 1.2, "enabled": True,
+         "queries": ["stocktake casual", "stock count casual", "inventory counter casual"]},
+    ],
+    # Hiring signals from the news (funding, new offices, acquisitions, expansions)
+    "signals": {"enabled": True, "min_score": 7, "queries": [
+        "Melbourne startup raises funding when:14d", "Melbourne company opens new office when:14d",
+        "cyber security company Melbourne expands when:14d",
+        "Victoria new warehouse distribution centre jobs when:14d", "Australian tech company Series A when:14d",
+        "Melbourne acquires company when:14d"]},
+    "grads": {"remind_days": 14},
     # Social: find hiring posts, draft replies and referral posts, track replies.
     # Autopilot posts without asking, per site, up to daily_cap. Off by default: LinkedIn and X
     # suspend accounts they think are automated.
@@ -162,6 +181,19 @@ def save_prefs(db: Session, data: dict[str, Any]) -> dict[str, Any]:
         db.add(Preferences(id=1, data=merged))
     db.commit()
     return merged
+
+
+def active_season(prefs: dict, today=None) -> dict | None:
+    """The busy hiring season today falls in, if any (windows can cross the new year)."""
+    from launchpad.util import local_now
+    d = (today or local_now().date()).strftime("%m-%d")
+    for s in prefs.get("seasons") or []:
+        if not s.get("enabled", True):
+            continue
+        a, b = s.get("start", ""), s.get("end", "")
+        if (a <= d <= b) if a <= b else (d >= a or d <= b):
+            return s
+    return None
 
 
 def lane_on(prefs: dict, lane: str) -> bool:

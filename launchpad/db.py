@@ -238,6 +238,7 @@ class Outreach(Base):
     auto: Mapped[bool] = mapped_column(Boolean, default=False)        # posted by autopilot
     post_author: Mapped[str] = mapped_column(String, default="")      # the hiring post being answered
     post_text: Mapped[str] = mapped_column(Text, default="")
+    send_after: Mapped[datetime | None] = mapped_column(DateTime)       # approved: goes out after the undo window
 
 
 class InboxItem(Base):
@@ -287,6 +288,66 @@ class AIUsage(Base):
     cache_write: Mapped[int] = mapped_column(Integer, default=0)
     batch: Mapped[bool] = mapped_column(Boolean, default=False)
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
+
+
+class Signal(Base):
+    """A hiring signal from the news (funding, new office, acquisition, expansion) before any ad appears."""
+    __tablename__ = "signals"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String, unique=True)               # article link hash
+    company: Mapped[str] = mapped_column(String, default="", index=True)
+    kind: Mapped[str] = mapped_column(String, default="")               # funding | office | acquisition | expansion | hiring
+    title: Mapped[str] = mapped_column(Text, default="")
+    url: Mapped[str] = mapped_column(String, default="")
+    source: Mapped[str] = mapped_column(String, default="")
+    published_at: Mapped[datetime | None] = mapped_column(DateTime)
+    score: Mapped[int] = mapped_column(Integer, default=0)              # 1-10: how likely they hire people like you
+    why: Mapped[str] = mapped_column(Text, default="")
+    domain: Mapped[str] = mapped_column(String, default="")
+    email: Mapped[str] = mapped_column(String, default="")
+    careers_url: Mapped[str] = mapped_column(String, default="")
+    outreach_id: Mapped[int | None] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String, default="new", index=True)   # new | drafted | watching | dismissed
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class GradProgram(Base):
+    """A graduate / intern program with a yearly application window."""
+    __tablename__ = "grad_programs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String, unique=True)
+    org: Mapped[str] = mapped_column(String, default="")
+    group: Mapped[str] = mapped_column(String, default="")              # Government | Big 4 | Banks | Tech and cyber | Internships
+    url: Mapped[str] = mapped_column(String, default="")
+    opens: Mapped[str] = mapped_column(String, default="")              # MM-DD, typical
+    closes: Mapped[str] = mapped_column(String, default="")             # MM-DD, typical
+    confirmed: Mapped[bool] = mapped_column(Boolean, default=False)     # window taken from the employer's own page
+    eligibility: Mapped[str] = mapped_column(String, default="")
+    streams: Mapped[str] = mapped_column(String, default="")
+    status: Mapped[str] = mapped_column(String, default="watching")     # watching | prepared | applied | hidden
+    job_id: Mapped[int | None] = mapped_column(Integer)                 # the prepared application (IT jobs pack)
+    page_state: Mapped[str] = mapped_column(String, default="")         # open | closed | unknown, from the page watcher
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    reminded_for: Mapped[str] = mapped_column(String, default="")       # year already reminded
+    notes: Mapped[str] = mapped_column(Text, default="")
+
+
+class Agency(Base):
+    """A recruitment agency: registered once, boards watched, profile kept current."""
+    __tablename__ = "agencies"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String, unique=True)
+    focus: Mapped[str] = mapped_column(String, default="")
+    url: Mapped[str] = mapped_column(String, default="")
+    search_url: Mapped[str] = mapped_column(String, default="")
+    registered_at: Mapped[datetime | None] = mapped_column(DateTime)
+    consultant: Mapped[str] = mapped_column(String, default="")
+    consultant_email: Mapped[str] = mapped_column(String, default="")
+    refresh_days: Mapped[int] = mapped_column(Integer, default=30)
+    last_update_at: Mapped[datetime | None] = mapped_column(DateTime)
+    directory_id: Mapped[int | None] = mapped_column(Integer)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
 class InterviewSession(Base):

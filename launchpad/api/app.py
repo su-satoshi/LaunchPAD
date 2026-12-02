@@ -124,6 +124,9 @@ async def lifespan(app: FastAPI):
     db = SessionLocal()
     try:
         seed_directories(db)
+        from launchpad.coach import agencies, grads
+        grads.seed(db)
+        agencies.seed(db)
     finally:
         db.close()
     scheduler.start()
@@ -148,9 +151,9 @@ def create_app() -> FastAPI:
     async def _ai(_: Request, exc: AIUnavailable):
         return JSONResponse(status_code=503, content={"detail": str(exc)})
 
-    from launchpad.api import routes_auth, routes_coach, routes_core, routes_runner, routes_settings
+    from launchpad.api import routes_auth, routes_coach, routes_core, routes_opps, routes_runner, routes_settings
     for r in (routes_auth.router, routes_core.router, routes_runner.router, routes_coach.router,
-              routes_settings.router):
+              routes_settings.router, routes_opps.router):
         app.include_router(r, prefix="/api")
     return app
 

@@ -5,8 +5,11 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import {
-  BriefcaseBusiness, Gauge, GraduationCap, Laptop, Mail, Menu, MessagesSquare, Mic, Settings, ShieldAlert, Wallet, X,
+  BriefcaseBusiness, Building2, CalendarClock, Columns3, Gauge, GraduationCap, Laptop, Mail, Menu, MessagesSquare, Mic, Pause,
+  Play, Radar, Settings, ShieldAlert, Wallet, X,
 } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import toast from "react-hot-toast";
 import { api, type Dashboard } from "@/lib/api";
 
 const GROUPS = [
@@ -15,7 +18,13 @@ const GROUPS = [
     { href: "/applications", label: "Auto-apply", icon: BriefcaseBusiness, note: "Part-time and casual" },
     { href: "/coach", label: "IT jobs", icon: Laptop },
     { href: "/checks", label: "Human check", icon: ShieldAlert },
+    { href: "/pipeline", label: "Pipeline", icon: Columns3 },
     { href: "/jobs", label: "All jobs", icon: GraduationCap },
+  ] },
+  { name: "Get ahead", links: [
+    { href: "/signals", label: "Hiring signals", icon: Radar },
+    { href: "/grads", label: "Grad programs", icon: CalendarClock },
+    { href: "/agencies", label: "Agencies", icon: Building2 },
   ] },
   { name: "Reach out", links: [
     { href: "/social", label: "Social", icon: MessagesSquare },
@@ -40,6 +49,8 @@ function Links({ onPick }: { onPick?: () => void }) {
     "/applications": data.waiting - data.checks, "/coach": data.packs.ready, "/checks": data.checks,
     "/social": Object.values(data.social).reduce((n, s) => n + s.drafts + s.new_replies, 0),
     "/inbox": data.email.inbox_pending + data.email.drafts, "/interview": data.coach.upcoming.length,
+    "/signals": data.signals?.drafted, "/grads": data.grads?.filter((g) => g.state === "open").length,
+    "/agencies": data.agencies_due?.length,
   } : {};
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   return (
@@ -71,6 +82,38 @@ function Links({ onPick }: { onPick?: () => void }) {
   );
 }
 
+// One button that stops everything going out (applications, posts, emails), and starts it again.
+function PauseAll() {
+  const qc = useQueryClient();
+  const { data } = useQuery({ queryKey: ["pause"], queryFn: () => api.get<{ paused: boolean; until: string | null }>("/pause"), refetchInterval: 30_000 });
+  const set = useMutation({
+    mutationFn: (b: { paused: boolean; hours?: number }) => api.put<{ paused: boolean }>("/pause", b),
+    onSuccess: (r) => {
+      toast(r.paused ? "Paused. Nothing goes out until you resume." : "Resumed");
+      qc.invalidateQueries({ queryKey: ["pause"] }); qc.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const on = !!data?.paused;
+  const until = data?.until ? new Date(data.until).toLocaleString("en-AU", { weekday: "short", hour: "numeric", minute: "2-digit" }) : null;
+  if (on) return (
+    <div className="rounded-xl bg-purple px-3.5 py-3 text-white">
+      <p className="text-[13px] font-medium">Everything is paused</p>
+      <p className="text-xs text-white/75">{until ? `Until ${until}` : "Until you resume"}</p>
+      <button className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg bg-white py-1.5 text-[13px] font-semibold text-purpledark"
+        onClick={() => set.mutate({ paused: false })}><Play size={13} />Resume</button>
+    </div>
+  );
+  return (
+    <div className="flex gap-1.5">
+      <button className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/10 py-2 text-[13px] text-white/80 hover:border-white/25 hover:text-white"
+        onClick={() => set.mutate({ paused: true })} title="Stop all applications, posts and emails"><Pause size={13} />Pause all</button>
+      <button className="rounded-xl border border-white/10 px-2.5 py-2 text-[12px] text-white/60 hover:border-white/25 hover:text-white"
+        onClick={() => set.mutate({ paused: true, hours: 24 })} title="Pause for 24 hours">24h</button>
+    </div>
+  );
+}
+
 function Footer() {
   const { data } = useQuery({ queryKey: ["dashboard"], queryFn: () => api.get<Dashboard>("/dashboard"), refetchInterval: 30_000 });
   if (!data) return null;
@@ -78,6 +121,7 @@ function Footer() {
   const m = data.costs.month;
   return (
     <div className="mt-auto flex flex-col gap-3">
+      <PauseAll />
       <Link href="/settings?tab=connections" className="rounded-xl border border-white/10 px-3.5 py-3 hover:border-white/25">
         <p className="flex items-center gap-2 text-[13px] font-medium text-white">
           <span className={clsx("h-2 w-2 rounded-full", live ? "bg-purplesoft" : "bg-white/40")} />

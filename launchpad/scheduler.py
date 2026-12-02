@@ -11,6 +11,9 @@ The daily rhythm (Melbourne time by default):
   12:00             referral-thread replies (drafts)
   every 20 min      find where to apply (company careers system, company site or email), then plan
   every 6 hours     Social: find hiring posts, draft replies (autopilot posts where you switched it on)
+  every 12 hours    hiring signals from the news (funding, offices, acquisitions) -> cold email drafts
+  08:20             graduate programs: reminders 14 days ahead + prepared application; page watcher
+  10:10             recruitment agencies: profile refresh reminders / update email drafts
   every 2 hours     replies to your posts, comments and cold emails
   00:05             roll yesterday's unsent items back into the pool
   03:00             expire stale jobs
@@ -142,6 +145,38 @@ async def _routes():
         db.close()
 
 
+async def _deliver_due():
+    from launchpad.coach.outreach import deliver_due
+    try:
+        await deliver_due()
+    except Exception as e:
+        logger.warning(f"deliver: {e}")
+
+
+async def _signals():
+    from launchpad.coach.signals import scan
+    try:
+        await scan()
+    except Exception as e:
+        logger.warning(f"signals: {e}")
+
+
+async def _grads():
+    from launchpad.coach.grads import daily
+    try:
+        await daily()
+    except Exception as e:
+        logger.warning(f"grads: {e}")
+
+
+async def _agencies():
+    from launchpad.coach.agencies import daily
+    try:
+        await daily()
+    except Exception as e:
+        logger.warning(f"agencies: {e}")
+
+
 async def _social_scan():
     from launchpad.coach.social import scan_all
     try:
@@ -179,6 +214,10 @@ def start() -> None:
     sch.add_job(_routes, IntervalTrigger(minutes=20), id="routes", max_instances=1, coalesce=True)
     sch.add_job(_social_scan, IntervalTrigger(hours=6, jitter=900), id="social_scan", max_instances=1)
     sch.add_job(_reply_check, IntervalTrigger(hours=2, jitter=300), id="reply_check", max_instances=1)
+    sch.add_job(_deliver_due, IntervalTrigger(minutes=1), id="deliver_due", max_instances=1, coalesce=True)
+    sch.add_job(_signals, IntervalTrigger(hours=12, jitter=1200), id="signals", max_instances=1)
+    sch.add_job(_grads, CronTrigger(hour=8, minute=20, timezone=tz), id="grads", max_instances=1)
+    sch.add_job(_agencies, CronTrigger(hour=10, minute=10, timezone=tz), id="agencies", max_instances=1)
     sch.add_job(_db_job(_roll), CronTrigger(hour=0, minute=5, timezone=tz), id="rollover")
     sch.add_job(_db_job(_expire), CronTrigger(hour=3, minute=0, timezone=tz), id="expire")
     sch.add_job(_db_job(_adapt), CronTrigger(day_of_week="sun", hour=20, minute=0, timezone=tz),

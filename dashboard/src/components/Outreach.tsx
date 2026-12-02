@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
+import { undoToast } from "@/lib/undo";
 import clsx from "clsx";
 import { ExternalLink, MessageCircle } from "lucide-react";
 import { Status } from "@/components/ui";
@@ -19,13 +20,14 @@ function useRefresh() {
 // A draft waiting for approval: shows what it answers, lets you edit, then approve or dismiss.
 export function DraftCard({ o }: { o: Outreach }) {
   const refresh = useRefresh();
+  const qc = useQueryClient();
   const [subject, setSubject] = useState(o.subject);
   const [body, setBody] = useState(o.body);
   const [showPost, setShowPost] = useState(false);
   const changed = subject !== o.subject || body !== o.body;
   const approve = useMutation({
     mutationFn: async () => { if (changed) await api.put(`/outreach/${o.id}`, { subject, body, target: o.target }); return api.post(`/outreach/${o.id}/approve`); },
-    onSuccess: () => { toast.success(o.platform === "gmail" ? "Sending from your Gmail" : `Posting on ${SITE[o.platform]}`); refresh(); },
+    onSuccess: () => { undoToast([o.id], o.platform === "gmail" ? "Sending from your Gmail" : `Posting on ${SITE[o.platform]}`, qc); refresh(); },
     onError: (e: Error) => toast.error(e.message),
   });
   const dismiss = useMutation({ mutationFn: () => api.post(`/outreach/${o.id}/dismiss`), onSuccess: refresh });
@@ -108,5 +110,26 @@ export function SentCard({ o }: { o: Outreach }) {
         </div>
       )}
     </li>
+  );
+}
+
+// Approve every draft in a list at once (each still waits 30 seconds, with Undo).
+export function ApproveAll({ items }: { items: Outreach[] }) {
+  const qc = useQueryClient();
+  const ids = items.filter((o) => ["draft", "failed"].includes(o.status)).map((o) => o.id);
+  const go = useMutation({
+    mutationFn: () => api.post<{ approved: number[] }>("/outreach/approve-batch", { ids }),
+    onSuccess: (r) => {
+      undoToast(r.approved, `${r.approved.length} going out`, qc);
+      qc.invalidateQueries({ queryKey: ["outreach"] }); qc.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  if (ids.length < 2) return null;
+  return (
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-raised px-4 py-3">
+      <p className="text-sm text-muted">{ids.length} drafts. Read them first, then send them together.</p>
+      <button className="btn-dark" onClick={() => go.mutate()} disabled={go.isPending}>Approve all {ids.length}</button>
+    </div>
   );
 }

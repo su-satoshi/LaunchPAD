@@ -329,6 +329,20 @@ function PreferencesTab() {
         </div>
       </Section>
 
+      <Section title="Busy seasons" note="Casual hiring peaks at the same times each year. In each window the daily target goes up by the boost (never past your daily maximum) and the seasonal searches run.">
+        <ul className="panel">{(p.seasons ?? []).map((se: any, i: number) => (
+          <li key={se.name} className="flex flex-wrap items-center gap-4 border-t border-line px-5 py-3.5 first:border-t-0">
+            <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{se.name}</span>
+              <span className="block text-xs text-muted">{se.start} to {se.end} (month-day). Searches: {se.queries.join(", ")}</span></span>
+            <label className="flex items-center gap-2 text-xs text-muted">Boost
+              <select className="input w-auto py-1.5" value={se.boost} onChange={(e) => upd(["seasons", String(i), "boost"], Number(e.target.value))}>
+                {[1, 1.1, 1.2, 1.25, 1.3, 1.5].map((b) => <option key={b} value={b}>{b === 1 ? "none" : `+${Math.round((b - 1) * 100)}%`}</option>)}
+              </select></label>
+            <Toggle on={se.enabled !== false} onChange={(v) => upd(["seasons", String(i), "enabled"], v)} label={`${se.name} on or off`} />
+          </li>
+        ))}</ul>
+      </Section>
+
       <Section title="IT jobs">
         <div className="panel grid gap-5 p-5 sm:grid-cols-3">
           <Num label="IT jobs prepared per day" value={p.coach.daily_packs} onChange={(n) => upd(["coach", "daily_packs"], n)} />

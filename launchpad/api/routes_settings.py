@@ -115,6 +115,14 @@ def put_preferences(body: dict, db: Session = Depends(get_db)):
     if cats is not None and (not isinstance(cats, list) or any(c.get("lane") not in ("runner", "coach")
                                                                 for c in cats if isinstance(c, dict))):
         raise HTTPException(422, "each category needs lane runner or coach")
+    seasons = body.get("seasons")
+    if seasons is not None:
+        import re
+        ok = isinstance(seasons, list) and all(
+            isinstance(x, dict) and all(re.fullmatch(r"\d\d-\d\d", str(x.get(k, ""))) for k in ("start", "end"))
+            and isinstance(x.get("boost", 1), (int, float)) and 1 <= x.get("boost", 1) <= 2 for x in seasons)
+        if not ok:
+            raise HTTPException(422, "each season needs start and end like 09-15 and a boost from 1 to 2")
     return save_prefs(db, body)
 
 

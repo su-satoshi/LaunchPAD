@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { RefreshCw, Search } from "lucide-react";
-import { DraftCard, SentCard, SITE } from "@/components/Outreach";
+import { ApproveAll, DraftCard, SentCard, SITE } from "@/components/Outreach";
 import { Empty, Loading, PageHead, Tabs, Toggle } from "@/components/ui";
 import { api, type Outreach, type SiteStats } from "@/lib/api";
 import { usePrefs } from "@/lib/hooks";
@@ -118,7 +118,7 @@ export default function SocialPage() {
       {all.isLoading ? <Loading /> : tab === "write" ? <Write /> : (() => {
         const list = tab === "approve" ? drafts : tab === "replies" ? replied : posted;
         if (!list.length) return <Empty>{tab === "approve" ? "Nothing to approve. Use Find hiring posts, or wait for the next scan (every 6 hours)." : tab === "replies" ? "No replies yet. Replies are checked every 2 hours." : "Nothing posted yet."}</Empty>;
-        return <ul className="flex flex-col gap-3">{list.map((o) => tab === "approve" ? <DraftCard key={o.id} o={o} /> : <SentCard key={o.id} o={o} />)}</ul>;
+        return <>{tab === "approve" && <ApproveAll items={list} />}<ul className="flex flex-col gap-3">{list.map((o) => tab === "approve" ? <DraftCard key={o.id} o={o} /> : <SentCard key={o.id} o={o} />)}</ul></>;
       })()}
     </div>
   );

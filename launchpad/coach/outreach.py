@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import httpx
 from sqlalchemy import func, select
@@ -160,6 +160,48 @@ async def discover_referral_replies() -> int:
 
 # ── sending / posting (only after you approve) ───────────────────────────────
 
+UNDO_SECONDS = 30
+
+
+def paused(db: Session) -> bool:
+    """Pause everything (sidebar button): no applications, posts or emails go out until resumed."""
+    from launchpad.db import kv_get
+    p = kv_get(db, "paused")
+    if not p.get("on"):
+        return False
+    until = p.get("until")
+    return not until or datetime.fromisoformat(until) > utcnow()
+
+
+async def send_after_window(outreach_id: int) -> None:
+    """Approved: wait out the undo window, then send unless it was undone or everything is paused."""
+    await asyncio.sleep(UNDO_SECONDS + 1)
+    db = SessionLocal()
+    try:
+        o = db.get(Outreach, outreach_id)
+        if not o or o.status != "approved" or paused(db):
+            return                                   # undone, or held until you resume (deliver_due picks it up)
+    finally:
+        db.close()
+    await deliver(outreach_id)
+
+
+async def deliver_due() -> int:
+    """Every minute: send approved messages whose undo window has passed (covers restarts and pauses)."""
+    db = SessionLocal()
+    try:
+        if paused(db):
+            return 0
+        ids = [o.id for o in db.scalars(select(Outreach).where(
+            Outreach.status == "approved", Outreach.send_after.is_not(None),
+            Outreach.send_after <= utcnow() - timedelta(seconds=5)))]
+    finally:
+        db.close()
+    for i in ids[:10]:
+        await deliver(i)
+    return len(ids)
+
+
 def emails_sent_today(db: Session) -> int:
     start = to_utc_naive(local_now().replace(hour=0, minute=0, second=0, microsecond=0))
     return db.scalar(select(func.count()).select_from(Outreach).where(
@@ -185,6 +227,13 @@ async def deliver(outreach_id: int) -> dict:
                 job = db.get(Job, o.job_id) if o.job_id else None
                 if job and job.pack and job.pack.resume_pdf:
                     attach = job.pack.resume_pdf
+                elif o.kind == "agency_update":
+                    from launchpad.coach.profile import master as _master
+                    from launchpad.coach.resumes import variant_pdf
+                    try:
+                        attach = str(variant_pdf(_master(db), "it"))
+                    except Exception as e:
+                        logger.info(f"agency resume: {e}")
                 elif job and o.kind == "application_email":
                     from launchpad.coach.profile import master as _master
                     from launchpad.runner.worker import resume_for
