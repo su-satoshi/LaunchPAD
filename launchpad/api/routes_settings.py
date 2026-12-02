@@ -77,6 +77,29 @@ async def build_profile(db: Session = Depends(get_db)):
     return {"ok": True, "master": m}
 
 
+@router.post("/profile/start")
+async def profile_start(body: dict | None = None):
+    """Optimise the profile, switch the lanes on and start: search, plan today, prepare IT jobs."""
+    from launchpad.coach.kickoff import kickoff
+    body = body or {}
+    spawn(kickoff(runner=bool(body.get("runner", True)), coach=bool(body.get("coach", True))))
+    return {"started": True}
+
+
+@router.get("/kickoff")
+def kickoff_status(db: Session = Depends(get_db)):
+    from launchpad.db import kv_get
+    return {**kv_get(db, "kickoff"), "can_undo": bool(kv_get(db, "profile_backup").get("master"))}
+
+
+@router.post("/profile/undo-optimise")
+def profile_undo():
+    from launchpad.coach.kickoff import undo_optimise
+    if not undo_optimise():
+        raise HTTPException(409, "nothing to undo")
+    return {"ok": True}
+
+
 @router.get("/preferences")
 def get_preferences(db: Session = Depends(get_db)):
     from launchpad.pipeline.prefs import get_prefs
@@ -189,6 +212,26 @@ async def login(body: dict):
         raise HTTPException(409, "The LaunchPAD browser is busy - try again in a minute")
     spawn(open_for_login(url))
     return {"started": True, "detail": "A Chrome window opened on your Mac - sign in, then close it."}
+
+
+@router.put("/lanes")
+def set_lanes(body: dict, db: Session = Depends(get_db)):
+    """The two switches: runner = Auto-apply (part-time / casual), coach = IT jobs."""
+    from launchpad.db import log_event
+    from launchpad.pipeline.prefs import get_prefs, save_prefs
+    prefs = get_prefs(db)
+    lanes = dict(prefs.get("lanes") or {})
+    for k in ("runner", "coach"):
+        if k in body:
+            lanes[k] = bool(body[k])
+            log_event(db, "settings", f"{'Auto-apply' if k == 'runner' else 'IT jobs'} switched "
+                                      f"{'on' if lanes[k] else 'off'}")
+    save_prefs(db, {**prefs, "lanes": lanes})
+    if body.get("runner") is False:
+        from launchpad.runner.planner import cancel_planned
+        cancel_planned(db)
+    db.commit()
+    return lanes
 
 
 @router.put("/runner-mode")

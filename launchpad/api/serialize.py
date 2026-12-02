@@ -28,7 +28,7 @@ def job(j: Job, full: bool = False) -> dict:
 
 def queue_item(q: QueueItem) -> dict:
     return {"id": q.id, "job": job(q.job), "planned_for": _t(q.planned_for), "status": q.status, "mode": q.mode,
-            "attempts": q.attempts, "message": q.message, "has_screenshot": bool(q.screenshot),
+            "attempts": q.attempts, "message": q.message, "blocker": q.blocker or "", "has_screenshot": bool(q.screenshot),
             "filled": (q.fields or {}).get("filled", []), "unanswered": (q.fields or {}).get("unanswered", []),
             "updated_at": _t(q.updated_at)}
 
@@ -46,7 +46,11 @@ def pack(p: Pack, full: bool = False) -> dict:
 def outreach(o: Outreach) -> dict:
     return {"id": o.id, "kind": o.kind, "platform": o.platform, "target": o.target, "target_name": o.target_name,
             "subject": o.subject, "body": o.body, "status": o.status, "result": o.result,
-            "source_note": o.source_note, "job_id": o.job_id, "created_at": _t(o.created_at), "sent_at": _t(o.sent_at)}
+            "source_note": o.source_note, "job_id": o.job_id, "created_at": _t(o.created_at), "sent_at": _t(o.sent_at),
+            "url": safe_http_url(o.thread_ref) or safe_http_url(o.result) or safe_http_url(o.target),
+            "reply_count": o.reply_count or 0, "new_replies": max(0, (o.reply_count or 0) - (o.replies_seen or 0)),
+            "last_reply_at": _t(o.last_reply_at), "replies": (o.replies or [])[-20:], "auto": bool(o.auto),
+            "post_author": o.post_author, "post_text": (o.post_text or "")[:1500], "checked_at": _t(o.checked_at)}
 
 
 def inbox_item(i: InboxItem) -> dict:

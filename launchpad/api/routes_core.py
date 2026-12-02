@@ -67,8 +67,20 @@ def today(db: Session = Depends(get_db)):
 
 @router.get("/jobs")
 def list_jobs(lane: str | None = None, status: str | None = None, q: str | None = None,
+              location: str | None = None, pay_min: float | None = Query(None, ge=0),
+              pay_max: float | None = Query(None, ge=0), job_type: str | None = None,
               limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0), db: Session = Depends(get_db)):
     stmt = select(Job)
+    if location:
+        parts = [p.strip() for p in location.split(",") if p.strip()][:8]
+        if parts:
+            stmt = stmt.where(or_(*[Job.location.ilike(f"%{p[:60]}%") for p in parts]))
+    if pay_min is not None:
+        stmt = stmt.where(Job.pay_hourly >= pay_min)
+    if pay_max is not None:
+        stmt = stmt.where(Job.pay_hourly <= pay_max)
+    if job_type:
+        stmt = stmt.where(Job.job_type.in_(job_type.split(",")[:8]))
     if lane in ("runner", "coach"):
         stmt = stmt.where(Job.lane == lane)
     if status:
@@ -125,6 +137,18 @@ async def trigger_search():
 def get_search_status():
     from launchpad.pipeline.run import search_status
     return search_status()
+
+
+@router.get("/dashboard")
+def dashboard(db: Session = Depends(get_db)):
+    from launchpad.coach.dashboard import dashboard as build
+    return build(db)
+
+
+@router.get("/costs")
+def costs(db: Session = Depends(get_db)):
+    from launchpad.coach.costs import cost_report
+    return cost_report(db)
 
 
 @router.get("/insights")

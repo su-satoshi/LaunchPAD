@@ -21,11 +21,15 @@ from sqlalchemy.orm import Session
 from launchpad.db import Preferences
 
 DEFAULT_PREFS: dict[str, Any] = {
+    # The two on/off switches: Auto-apply (part-time / casual, non-IT) and IT jobs (Coach).
+    "lanes": {"runner": True, "coach": True},
     "locations": ["melbourne", "vic", "victoria"],
     "remote_ok": True,
     "exclude_keywords": ["commission only", "door to door", "door-to-door", "cold calling", "mlm"],
     "pay": {
-        "min_hourly_non_it": 30.0,        # Runner roles must reach this (IT roles: no pay rule)
+        "min_hourly_non_it": 30.0,        # Runner roles must reach this
+        "min_hourly_it": 0.0,             # IT roles: 0 = no floor
+        "max_hourly": 0.0,                # 0 = no ceiling; above it a role is left out (filters out senior roles)
         "casual_unknown_pay_ok": True,    # casual award rates already clear $30/hr with loading
         "part_time_unknown_pay_ok": True, # unknown pay is kept and flagged, never assumed high
         "hours_per_year": 1976,           # to turn an annual salary into an hourly estimate
@@ -53,6 +57,17 @@ DEFAULT_PREFS: dict[str, Any] = {
     "forums": {
         "subreddits": [],                  # e.g. ["MelbourneJobs"] - rules are read before every post
         "min_days_between_posts": 21,
+    },
+    # Social: find hiring posts, draft replies and referral posts, track replies.
+    # Autopilot posts without asking, per site, up to daily_cap. Off by default: LinkedIn and X
+    # suspend accounts they think are automated.
+    "social": {
+        "platforms": {"reddit": True, "linkedin": True, "x": True, "glassdoor": False},
+        "autopilot": {"reddit": False, "linkedin": False, "x": False, "glassdoor": False},
+        "daily_cap": {"reddit": 4, "linkedin": 3, "x": 5, "glassdoor": 2},
+        "search_terms": ["hiring melbourne", "we're hiring cyber security graduate", "hiring IT support melbourne",
+                         "casual hiring melbourne"],
+        "scan_every_hours": 6,
     },
     "categories": [
         {"key": "it", "label": "IT and cybersecurity", "lane": "coach", "enabled": True, "variant": "it",
@@ -120,5 +135,11 @@ def save_prefs(db: Session, data: dict[str, Any]) -> dict[str, Any]:
     return merged
 
 
+def lane_on(prefs: dict, lane: str) -> bool:
+    return bool(prefs.get("lanes", {}).get(lane, True))
+
+
 def enabled_categories(prefs: dict, lane: str | None = None) -> list[dict]:
-    return [c for c in prefs["categories"] if c.get("enabled", True) and (lane is None or c["lane"] == lane)]
+    """Enabled categories, leaving out any whose lane is switched off."""
+    return [c for c in prefs["categories"] if c.get("enabled", True) and lane_on(prefs, c["lane"])
+            and (lane is None or c["lane"] == lane)]

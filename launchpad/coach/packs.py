@@ -166,6 +166,8 @@ def build_daily_packs(limit: int | None = None) -> dict:
     db = SessionLocal()
     try:
         prefs = get_prefs(db)
+        if not prefs.get("lanes", {}).get("coach", True):
+            return {"built": 0, "skipped": "IT jobs are switched off"}
         today_start = to_utc_naive(local_now().replace(hour=0, minute=0, second=0, microsecond=0))
         built_today = db.scalar(select(func.count()).select_from(Pack).where(Pack.created_at >= today_start)) or 0
         want = (limit if limit is not None else int(prefs["coach"]["daily_packs"])) - built_today

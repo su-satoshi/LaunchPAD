@@ -35,6 +35,30 @@ def plan(db: Session = Depends(get_db)):
     return plan_today(db)
 
 
+@router.get("/checks")
+def human_checks(db: Session = Depends(get_db)):
+    """Human check: applications stopped by a CAPTCHA or a sign-in wall, waiting for you."""
+    rows = db.scalars(select(QueueItem).where(QueueItem.status.in_(("needs_you", "failed")),
+                                              QueueItem.blocker.in_(("captcha", "login")))
+                      .order_by(QueueItem.updated_at.desc()).limit(100))
+    return [S.queue_item(q) for q in rows]
+
+
+@router.post("/items/{item_id}/solve")
+async def solve(item_id: int, db: Session = Depends(get_db)):
+    """Open the application on your screen; once you clear the check, the bot carries on and submits."""
+    from launchpad.browser.agent import profile_lock
+    from launchpad.runner.worker import process
+    q = _item(db, item_id)
+    if profile_lock.locked():
+        raise HTTPException(409, "The LaunchPAD browser is busy - try again in a minute")
+    if q.status in ("running", "applied"):
+        raise HTTPException(409, f"item is {q.status}")
+    spawn(process(item_id, handoff_minutes=15))
+    return {"started": True, "detail": "A Chrome window is opening on your Mac. Clear the check there and the bot "
+                                       "carries on by itself (you have 15 minutes)."}
+
+
 @router.post("/items/{item_id}/run")
 async def run_now(item_id: int, db: Session = Depends(get_db)):
     """Apply to this one now (follows RUNNER_MODE)."""

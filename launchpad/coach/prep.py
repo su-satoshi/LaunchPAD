@@ -69,7 +69,8 @@ Conversation so far (Q = you, A = candidate):
 
 {instruction}
 Return JSON {{"feedback": "2-4 sentences on the last answer: what worked, what to tighten (STAR, specifics, length)",
- "better_answer_hint": "one line", "next_question": "..."}}"""
+ "better_answer_hint": "one line", "score": <1-5 for the last answer, or null if there is none>,
+ "next_question": "..."}}"""
 
 
 def mock_turn(db: Session, job_id: int, history: list[dict], audience: str = "hiring manager") -> dict:
@@ -85,3 +86,30 @@ def mock_turn(db: Session, job_id: int, history: list[dict], audience: str = "hi
                                                          history=hist, instruction=instruction),
                     tier="write", cached_context="CANDIDATE PROFILE:\n" + profile_context(m), max_tokens=800)
     return data if isinstance(data, dict) else {"next_question": str(data)}
+
+
+def session_turn(db: Session, session_id: int, answer: str | None = None) -> dict:
+    """Interview coach: record an answer, get feedback and a score, and the next question."""
+    from launchpad.db import InterviewSession
+    s = db.get(InterviewSession, session_id)
+    if not s:
+        raise ValueError("session not found")
+    turns = list(s.turns or [])
+    if answer is not None and turns and not turns[-1].get("a"):
+        turns[-1] = {**turns[-1], "a": answer[:4000]}
+    history = [{"q": t.get("q", ""), "a": t.get("a", "")} for t in turns]
+    out = mock_turn(db, s.job_id, history, s.audience) if s.job_id else {}
+    if turns and turns[-1].get("a"):
+        try:
+            score = float(out.get("score")) if out.get("score") is not None else None
+        except (TypeError, ValueError):
+            score = None
+        turns[-1] = {**turns[-1], "feedback": out.get("feedback", ""), "hint": out.get("better_answer_hint", ""),
+                     "score": score}
+    if out.get("next_question"):
+        turns.append({"q": str(out["next_question"])[:1000], "a": ""})
+    scores = [t["score"] for t in turns if isinstance(t.get("score"), (int, float))]
+    s.turns = turns
+    s.score = round(sum(scores) / len(scores), 2) if scores else None
+    db.commit()
+    return {"id": s.id, "job_id": s.job_id, "audience": s.audience, "turns": turns, "score": s.score}

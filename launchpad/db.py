@@ -176,6 +176,7 @@ class QueueItem(Base):
     status: Mapped[str] = mapped_column(String, default="planned", index=True)
     # planned | running | applied | filled_dry_run | needs_you | failed | skipped | cancelled
     mode: Mapped[str] = mapped_column(String, default="auto")           # auto | assisted
+    blocker: Mapped[str] = mapped_column(String, default="")            # captcha | login | question | submit | other
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     message: Mapped[str] = mapped_column(Text, default="")
     screenshot: Mapped[str] = mapped_column(String, default="")
@@ -219,6 +220,16 @@ class Outreach(Base):
     result: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # reply tracking: Gmail thread id or the post / comment URL
+    thread_ref: Mapped[str] = mapped_column(String, default="")
+    reply_count: Mapped[int] = mapped_column(Integer, default=0)
+    last_reply_at: Mapped[datetime | None] = mapped_column(DateTime)
+    replies: Mapped[list[Any]] = mapped_column(default=list)          # [{author, text, at, url}]
+    replies_seen: Mapped[int] = mapped_column(Integer, default=0)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    auto: Mapped[bool] = mapped_column(Boolean, default=False)        # posted by autopilot
+    post_author: Mapped[str] = mapped_column(String, default="")      # the hiring post being answered
+    post_text: Mapped[str] = mapped_column(Text, default="")
 
 
 class InboxItem(Base):
@@ -268,6 +279,17 @@ class AIUsage(Base):
     cache_write: Mapped[int] = mapped_column(Integer, default=0)
     batch: Mapped[bool] = mapped_column(Boolean, default=False)
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
+
+
+class InterviewSession(Base):
+    __tablename__ = "interview_sessions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_id: Mapped[int | None] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), index=True)
+    audience: Mapped[str] = mapped_column(String, default="hiring manager")
+    turns: Mapped[list[Any]] = mapped_column(default=list)            # [{q, a, feedback, hint, score}]
+    score: Mapped[float | None] = mapped_column(Float)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 
 
 class Event(Base):

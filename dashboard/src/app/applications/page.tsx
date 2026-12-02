@@ -4,7 +4,8 @@ import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { ExternalLink, Image as ImageIcon } from "lucide-react";
-import { Empty, Loading, PageHead, Status, Tabs } from "@/components/ui";
+import { Empty, LaneSwitch, Loading, PageHead, Status, Tabs } from "@/components/ui";
+import { useLanes } from "@/lib/hooks";
 import { api, type QueueItem } from "@/lib/api";
 import { day, jobType, pay, time } from "@/lib/format";
 
@@ -70,7 +71,10 @@ function ItemRow({ q, open, onToggle }: { q: QueueItem; open: boolean; onToggle:
             {j.apply_url && <a className="btn-quiet" href={j.apply_url} target="_blank" rel="noreferrer noopener"><ExternalLink size={14} />Job ad</a>}
             {q.has_screenshot && <a className="btn-quiet" href={`/api/files/screenshot/${q.id}`} target="_blank" rel="noreferrer"><ImageIcon size={14} />Screenshot</a>}
             {q.status === "planned" && <button className="btn-primary" onClick={() => act.mutate("run")}>Apply now</button>}
-            {q.status === "needs_you" && q.unanswered.length === 0 && (
+            {q.status === "needs_you" && ["captcha", "login"].includes(q.blocker) && (
+              <a className="btn-primary" href="/checks">Solve in Human check</a>
+            )}
+            {q.status === "needs_you" && q.unanswered.length === 0 && !["captcha", "login"].includes(q.blocker) && (
               <button className="btn-primary" onClick={() => act.mutate("open")}>Open prefilled form</button>
             )}
             {["needs_you", "failed", "filled_dry_run"].includes(q.status) && (
@@ -97,14 +101,18 @@ function Inner() {
     mutationFn: () => api.post<{ planned: number; target: number }>("/runner/plan"),
     onSuccess: (r) => { toast(r.planned ? `Planned ${r.planned} more for today` : "Today's plan is already full, or nothing new qualifies"); qc.invalidateQueries({ queryKey: ["queue"] }); },
   });
+  const { lanes, set } = useLanes();
   const items = (data ?? []).slice().sort((a, b) => tab === "today" ? a.planned_for.localeCompare(b.planned_for) : b.planned_for.localeCompare(a.planned_for));
 
   return (
     <div>
       <PageHead title="Auto-apply"
-        action={<button className="btn-quiet" onClick={() => plan.mutate()} disabled={plan.isPending}>Top up today's plan</button>}>
-        LaunchPAD applies to part-time, casual and IT volunteer jobs for you, spread through the day. At most one
-        a day and three a week per company. Anything it can't finish shows under Waiting for you.
+        action={<>
+          <LaneSwitch name="Auto-apply" on={lanes.runner} onChange={(v) => set({ runner: v })} />
+          <button className="btn-quiet" onClick={() => plan.mutate()} disabled={plan.isPending || !lanes.runner}>Top up today's plan</button>
+        </>}>
+        Applies to part-time, casual and IT volunteer jobs for you, spread through the day. At most one a day and
+        three a week per company. CAPTCHAs and sign-ins go to Human check.
       </PageHead>
       <Tabs value={tab} onChange={(v) => { setTab(v); setOpen(null); }}
         tabs={[{ value: "today", label: "Today" }, { value: "needs", label: "Waiting for you" }, { value: "history", label: "Last 30 days" }]} />

@@ -58,9 +58,24 @@ def cover_factory(m: dict, job: Job):
     return make
 
 
+def blocker_for(res: ApplyResult) -> str:
+    """Why an application stopped: decides whether it goes to Human check (captcha, login)."""
+    msg = res.message.lower()
+    if "captcha" in msg or "human check" in msg:
+        return "captcha"
+    if "signed in" in msg or "sign in" in msg:
+        return "login"
+    if res.unanswered:
+        return "question"
+    if "submit" in msg:
+        return "submit"
+    return "other"
+
+
 def _record(db: Session, item: QueueItem, res: ApplyResult) -> None:
     job = item.job
     item.message, item.screenshot = res.message, res.screenshot
+    item.blocker = blocker_for(res) if res.status in ("needs_you", "failed") else ""
     item.fields = {"filled": res.filled, "unanswered": res.unanswered}
     if res.status == "applied":
         item.status = "applied"
@@ -78,10 +93,15 @@ def _record(db: Session, item: QueueItem, res: ApplyResult) -> None:
         item.status, job.status = "failed", "needs_you"
     else:
         item.status, job.status = "needs_you", "needs_you"
-        notify("LaunchPAD: finish an application", f"{job.title} at {job.company}: {res.message}")
+        if item.blocker in ("captcha", "login"):
+            notify("LaunchPAD: human check needed", f"{job.title} at {job.company}. Open Human check and press "
+                                                    "Solve - the bot carries on after you.", priority="high")
+        else:
+            notify("LaunchPAD: finish an application", f"{job.title} at {job.company}: {res.message}")
 
 
-async def process(item_id: int, *, submit: bool | None = None, keep_open_minutes: int = 0) -> dict:
+async def process(item_id: int, *, submit: bool | None = None, keep_open_minutes: int = 0,
+                  handoff_minutes: int = 0) -> dict:
     """Apply for one queue item now. submit=None follows RUNNER_MODE."""
     db = SessionLocal()
     try:
@@ -91,7 +111,7 @@ async def process(item_id: int, *, submit: bool | None = None, keep_open_minutes
         job = item.job
         item.status, item.attempts = "running", item.attempts + 1
         db.commit()
-        if not keep_open_minutes:
+        if not keep_open_minutes and not handoff_minutes:
             open_, why = await still_open(job.apply_url or job.url)
             if not open_:
                 _record(db, item, ApplyResult("closed", f"Skipped: {why}"))
@@ -104,7 +124,8 @@ async def process(item_id: int, *, submit: bool | None = None, keep_open_minutes
             submit = runner_mode(db) == "live"
         try:
             res = await apply_to_job(job_dict(job), m, resume, submit=submit,
-                                     cover_pdf_factory=cover_factory(m, job), keep_open_minutes=keep_open_minutes)
+                                     cover_pdf_factory=cover_factory(m, job), keep_open_minutes=keep_open_minutes,
+                                     handoff_minutes=handoff_minutes)
         except Exception as e:
             logger.exception("apply failed")
             res = ApplyResult("failed", f"{type(e).__name__}: {e}")
@@ -130,6 +151,8 @@ async def run_due() -> dict | None:
         db = SessionLocal()
         try:
             from launchpad.runner.planner import due_item
+            if not get_prefs(db).get("lanes", {}).get("runner", True):
+                return None
             item = due_item(db)
             item_id = item.id if item else None
         finally:

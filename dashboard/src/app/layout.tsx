@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "Your job search, paced across the day",
   icons: { icon: "/icon.svg" },
 };
-export const viewport: Viewport = { themeColor: "#FFFCF4" };
+export const viewport: Viewport = { themeColor: "#0C0B10" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -16,8 +16,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <Providers>
           <Nav />
-          <main className="grid-bg min-h-[calc(100vh-104px)]">
-            <div className="mx-auto max-w-page px-5 pb-28 pt-8 sm:px-8 lg:pb-16 lg:pt-10">{children}</div>
+          <main className="min-w-0 lg:pl-[244px]">
+            <div className="mx-auto max-w-page px-5 pb-20 pt-7 sm:px-8 lg:px-10 lg:pt-9">{children}</div>
           </main>
         </Providers>
       </body>

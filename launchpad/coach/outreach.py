@@ -189,12 +189,14 @@ async def deliver(outreach_id: int) -> dict:
                 res = await asyncio.to_thread(send_email, o.target, o.subject, o.body, o.target_name or None,
                                               attach)
                 o.status, o.sent_at, o.result = "sent", utcnow(), res.get("message_id", "")
+                o.thread_ref = res.get("thread_id", "")
                 if o.job_id:
                     db.add(Reminder(job_id=o.job_id, kind="follow_up", due_at=utcnow() + timedelta(days=7),
                                     note=f"Follow up on your email to {o.target}"))
             else:
                 url = await _publish(o)
                 o.status, o.sent_at, o.result = "posted", utcnow(), url
+                o.thread_ref = url if o.kind == "forum_post" else (safe_http_url(o.target) or url)
             log_event(db, "outreach", f"{o.kind.replace('_', ' ')} {o.status}: {o.target}")
         except Exception as e:
             o.status, o.result = "failed", f"{type(e).__name__}: {e}"[:500]
@@ -204,6 +206,25 @@ async def deliver(outreach_id: int) -> dict:
         return {"ok": o.status in ("sent", "posted"), "status": o.status, "detail": o.result}
     finally:
         db.close()
+
+
+async def _publish_x(agent, o: Outreach) -> None:
+    """X: plain selectors (data-testid), no AI needed."""
+    page = agent.page
+    if o.kind == "forum_post":
+        await agent.goto("https://x.com/compose/post")
+    else:
+        url = safe_http_url(o.target) or ""
+        if not host_matches(url, ("x.com", "twitter.com")):
+            raise ValueError("not an X post")
+        await agent.goto(url)
+        await _signed_in(agent)
+        await page.locator('[data-testid="reply"]').first.click()
+    await _signed_in(agent)
+    box = page.locator('[data-testid="tweetTextarea_0"]').first
+    await box.click()
+    await page.keyboard.type(o.body[:280], delay=25)
+    await page.locator('[data-testid="tweetButton"], [data-testid="tweetButtonInline"]').first.click()
 
 
 async def _publish(o: Outreach) -> str:
@@ -228,9 +249,23 @@ async def _publish(o: Outreach) -> str:
                 await page.locator("div.commentarea button[type='submit']").first.click()
             await asyncio.sleep(4)
             return await agent.current_url()
+        if o.platform == "x":
+            await _publish_x(agent, o)
+            await asyncio.sleep(4)
+            return await agent.current_url()
         if not agent.can_act:
             raise RuntimeError("Posting on LinkedIn / Glassdoor needs Stagehand (Google Chrome + API key)")
-        if o.platform == "linkedin":
+        if o.platform in ("linkedin", "glassdoor") and o.kind == "forum_reply":
+            url = safe_http_url(o.target) or ""
+            if not host_matches(url, ("linkedin.com", "glassdoor.com", "glassdoor.com.au")):
+                raise ValueError("not a LinkedIn / Glassdoor post")
+            await agent.goto(url)
+            await _signed_in(agent)
+            await agent.act("click the Comment button under the post")
+            if not await agent.fill_described("the comment text box under the post", o.body):
+                raise RuntimeError("couldn't find the comment box")
+            await agent.act("click the button that posts the comment")
+        elif o.platform == "linkedin":
             await agent.goto("https://www.linkedin.com/feed/")
             await _signed_in(agent)
             await agent.act("click the 'Start a post' box at the top of the feed")

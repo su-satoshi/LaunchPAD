@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from launchpad.db import Job, QueueItem, kv_get, log_event
 from launchpad.discovery.ats import AUTO_APPLY_ATS
-from launchpad.pipeline.prefs import get_prefs
+from launchpad.pipeline.prefs import get_prefs, lane_on
 from launchpad.util import local_now, to_utc_naive, utcnow
 
 ACTIVE = ("planned", "running", "applied", "filled_dry_run", "needs_you")
@@ -87,6 +87,8 @@ def apply_mode(job: Job) -> str:
 def plan_today(db: Session, seed: int | None = None) -> dict:
     """Top up today's Runner queue. Safe to call repeatedly (after each search, and each morning)."""
     prefs = get_prefs(db)
+    if not lane_on(prefs, "runner"):
+        return {"planned": 0, "skipped": "Auto-apply is switched off"}
     r = prefs["runner"]
     now_local = local_now()
     day_start, day_end = _day_bounds(now_local)
@@ -167,4 +169,16 @@ def roll_over(db: Session) -> int:
             q.job.status = "ready"
         n += 1
     db.commit()
+    return n
+
+
+def cancel_planned(db: Session) -> int:
+    """Auto-apply switched off: everything still planned goes back to the pool."""
+    n = 0
+    for q in db.scalars(select(QueueItem).where(QueueItem.status == "planned")):
+        q.status = "cancelled"
+        q.message = "Auto-apply was switched off - returned to the pool"
+        if q.job.status == "queued":
+            q.job.status = "ready"
+        n += 1
     return n

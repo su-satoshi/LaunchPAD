@@ -47,7 +47,7 @@ export type Job = {
 };
 export type QueueItem = {
   id: number; job: Job; planned_for: string; status: string; mode: string; attempts: number; message: string;
-  has_screenshot: boolean; filled: string[]; unanswered: { label: string; options: string[]; type: string }[];
+  has_screenshot: boolean; blocker: string; updated_at?: string; filled: string[]; unanswered: { label: string; options: string[]; type: string }[];
 };
 export type Pack = {
   id: number; job: Job; status: string; verdict: string | null; summary: string | null; error: string;
@@ -57,7 +57,44 @@ export type Pack = {
 export type Outreach = {
   id: number; kind: string; platform: string; target: string; target_name: string; subject: string; body: string;
   status: string; result: string; source_note: string; job_id: number | null; created_at: string; sent_at: string | null;
+  url: string | null; reply_count: number; new_replies: number; last_reply_at: string | null; auto: boolean;
+  replies: { author: string; text: string; at: number | null; url: string }[]; post_author: string; post_text: string;
+  checked_at: string | null;
 };
+export type Lanes = { runner: boolean; coach: boolean };
+export type Prefs = any;
+export type Insight = { tone: "act" | "good" | "watch" | "info"; text: string; href: string };
+export type LaneStats = { on: boolean; applied_30d: number; applied_7d: number; interviews_30d: number;
+  interview_rate: number | null; found_30d: number; passed_30d: number };
+export type SiteStats = { drafts: number; sent: number; replied: number; reply_rate: number | null; replies: number;
+  new_replies: number; auto_today: number };
+export type Dashboard = {
+  mode: string; lanes: { runner: LaneStats; coach: LaneStats };
+  today: { target: number; planned: number; sent: number; filled_test: number; waiting: number; running: number;
+    next_at: string | null; next_job: string | null };
+  series: { day: string; runner: number; coach: number }[];
+  sources: { source: string; applied: number; interviews: number; rate: number | null }[];
+  outcomes: Record<string, number>; checks: number; waiting: number;
+  filtered_top: { reason: string; n: number }[];
+  packs: { ready: number; applied_30d: number; built_30d: number };
+  social: Record<string, SiteStats>;
+  email: { cold_sent: number; cold_replied: number; reply_rate: number | null; drafts: number; inbox_pending: number;
+    categories: Record<string, number> };
+  drafts: number;
+  coach: { sessions_30d: number; avg_score: number | null; upcoming: Reminder[] };
+  costs: { month: CostMonth; unit: CostUnit; top: { name: string; usd: number; calls: number }[] };
+  insights: Insight[];
+};
+export type CostMonth = { spent: number; cap: number; projected: number; left: number; pct: number; days_left: number; on_track: boolean };
+export type CostUnit = { per_application: number | null; per_pack: number | null; per_interview: number | null;
+  per_message: number | null; applied: number; packs: number; interviews: number; messages: number };
+export type Costs = {
+  month: CostMonth; daily: { day: string; usd: number }[]; by_group: { name: string; usd: number; calls: number }[];
+  by_task: { task: string; usd: number; calls: number }[]; by_model: { name: string; usd: number }[]; unit: CostUnit;
+  savings: { cache_share: number; batch_share: number }; calls: number;
+};
+export type Turn = { q: string; a?: string; feedback?: string; hint?: string; score?: number | null };
+export type Session = { id: number; job_id: number; audience: string; turns: Turn[]; score: number | null; created_at?: string };
 export type Reminder = { id: number; job_id: number | null; kind: string; due_at: string; note: string; done: boolean };
 export type Cost = { month_usd: number; budget_usd: number; today_usd: number; by_task: { task: string; calls: number; usd: number }[] };
 export type Today = {

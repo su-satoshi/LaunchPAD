@@ -5,8 +5,7 @@ import clsx from "clsx";
 import type { QueueItem } from "@/lib/api";
 import { time } from "@/lib/format";
 
-// Today's Runner applications on a timeline from the window start to its end.
-// Each dot is one application at its planned time, coloured by status; the glowing line is now.
+// Today's auto-apply applications on an 8am-8pm line, drawn on the black dashboard panel.
 const START = 8, END = 20;
 
 function pos(iso: string) {
@@ -16,18 +15,19 @@ function pos(iso: string) {
 }
 
 const STYLE: Record<string, string> = {
-  applied: "bg-ok shadow-[0_0_0_3px_#fff]",
-  running: "boarding h-4 w-4 bg-plum",
-  needs_you: "bg-cocoa shadow-[0_0_0_3px_#fff]",
-  failed: "bg-bad shadow-[0_0_0_3px_#fff]",
-  planned: "border-2 border-skyink/60 bg-sky",
-  filled_dry_run: "border-2 border-ok bg-surface",
+  applied: "bg-purplesoft",
+  running: "boarding h-4 w-4 bg-white",
+  needs_you: "bg-white",
+  failed: "bg-bad",
+  planned: "border-2 border-purplesoft bg-ink",
+  filled_dry_run: "border-2 border-white/60 bg-ink",
 };
-const LEGEND = [
-  ["Sent", "bg-ok"], ["Applying", "bg-plum"], ["Waiting for you", "bg-cocoa"], ["Filled (test)", "border-2 border-ok"], ["Scheduled", "border-2 border-skyink/60 bg-sky"],
+export const LEGEND = [
+  ["Sent", "bg-purplesoft"], ["Applying now", "bg-white ring-2 ring-purplesoft/40"], ["Waiting for you", "bg-white"],
+  ["Scheduled", "border-2 border-purplesoft"], ["Filled (test)", "border-2 border-white/60"],
 ] as const;
 
-export default function LaunchWindow({ items, target }: { items: QueueItem[]; target: number }) {
+export default function LaunchWindow({ items }: { items: QueueItem[] }) {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     const tick = () => setNow(pos(new Date().toISOString()));
@@ -35,56 +35,28 @@ export default function LaunchWindow({ items, target }: { items: QueueItem[]; ta
     const t = setInterval(tick, 60_000);
     return () => clearInterval(t);
   }, []);
-  const current = items.find((q) => q.status === "running");
-  const next = items.find((q) => q.status === "planned" && new Date(q.planned_for).getTime() > Date.now());
-  const label = current ?? next;
   const hours = Array.from({ length: (END - START) / 2 + 1 }, (_, i) => START + i * 2);
-
   return (
-    <section aria-labelledby="lw-title">
-      <div className="band mb-3">
-        <div>
-          <h2 id="lw-title" className="text-[15px] font-semibold">Today's applications</h2>
-          <p className="mt-0.5 text-[13px] text-muted">{items.length} of {target} planned, spread from 8am to 8pm.</p>
-        </div>
-      </div>
-      <div className="panel p-6">
-        <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted">
-          {LEGEND.map(([l, c]) => <li key={l} className="flex items-center gap-1.5"><span className={clsx("h-2.5 w-2.5 rounded-full", c)} />{l}</li>)}
-        </ul>
-
-      {items.length === 0 ? (
-        <p className="mt-6 text-[15px] text-muted">Nothing planned yet. Applications show up here after LaunchPAD finds jobs that match.</p>
-      ) : (
-        <>
-          <div className="relative mt-7 h-20">
-            <div className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded bg-line" />
-            {now !== null && <div className="absolute left-0 top-1/2 h-0.5 -translate-y-1/2 rounded bg-lilac" style={{ width: `${now}%` }} />}
-            {now !== null && now > 0 && now < 100 && (
-              <div className="absolute bottom-1 top-1 w-0.5 -translate-x-1/2 bg-plum" style={{ left: `${now}%` }} aria-hidden="true">
-                <span className="absolute -top-5 left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] font-semibold text-plum">Now</span>
-              </div>
-            )}
-            {items.map((q) => (
-              <Link key={q.id} href={`/applications?item=${q.id}`} title={`${time(q.planned_for)} ${q.job.title}, ${q.job.company}`}
-                aria-label={`${time(q.planned_for)} ${q.job.title} at ${q.job.company}: ${q.status.replace("_", " ")}`}
-                className={clsx("absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full transition-transform hover:scale-150",
-                  STYLE[q.status] ?? "bg-muted")}
-                style={{ left: `${pos(q.planned_for)}%` }} />
-            ))}
+    <div>
+      <div className="relative h-16">
+        <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-white/15" />
+        {now !== null && <div className="absolute left-0 top-1/2 h-0.5 -translate-y-1/2 rounded bg-purplesoft/70" style={{ width: `${now}%` }} />}
+        {now !== null && now > 0 && now < 100 && (
+          <div className="absolute bottom-0 top-0 w-px -translate-x-1/2 bg-white/70" style={{ left: `${now}%` }} aria-hidden="true">
+            <span className="absolute -top-4 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] font-semibold text-white/80">Now</span>
           </div>
-          <div className="mt-1 flex justify-between text-[11px] font-medium text-muted">
-            {hours.map((h) => <span key={h}>{h === 12 ? "12pm" : h > 12 ? `${h - 12}pm` : `${h}am`}</span>)}
-          </div>
-          {label && (
-            <p className="mt-4 text-sm">
-              <span className="font-semibold text-plum">{current ? "Applying now" : `Next at ${time(label.planned_for)}`}</span>
-              <span className="text-muted">: {label.job.title}, {label.job.company}</span>
-            </p>
-          )}
-        </>
-      )}
+        )}
+        {items.map((q) => (
+          <Link key={q.id} href={`/applications?item=${q.id}`} title={`${time(q.planned_for)} ${q.job.title}, ${q.job.company}`}
+            aria-label={`${time(q.planned_for)} ${q.job.title} at ${q.job.company}: ${q.status.replace("_", " ")}`}
+            className={clsx("absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full transition-transform hover:scale-150",
+              STYLE[q.status] ?? "bg-white/40")}
+            style={{ left: `${pos(q.planned_for)}%` }} />
+        ))}
       </div>
-    </section>
+      <div className="flex justify-between text-[11px] font-medium text-white/45">
+        {hours.map((h) => <span key={h}>{h === 12 ? "12pm" : h > 12 ? `${h - 12}pm` : `${h}am`}</span>)}
+      </div>
+    </div>
   );
 }

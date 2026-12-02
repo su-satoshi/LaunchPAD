@@ -253,25 +253,31 @@ async def _outcome(page) -> tuple[str, str]:
 
 
 async def apply_to_job(job: dict, m: dict, resume_pdf: Path | None, *, submit: bool,
-                       cover_pdf_factory=None, keep_open_minutes: int = 0) -> ApplyResult:
+                       cover_pdf_factory=None, keep_open_minutes: int = 0, handoff_minutes: int = 0) -> ApplyResult:
     """
     job: {id, title, company, url, apply_url, ats}. submit=False fills and stops (dry run / assisted).
     keep_open_minutes > 0 leaves the window open for you to finish (assisted mode).
+    handoff_minutes > 0 is the Human check flow: the window opens on your screen, waits that long for you
+    to clear the CAPTCHA or sign in, then carries on filling and submitting by itself.
     """
     s = get_settings()
-    async with BrowserAgent(headless=False if keep_open_minutes else None, wait_for_lock=False) as agent:
+    wait = handoff_minutes or s.runner_handoff_minutes
+    visible = bool(keep_open_minutes or handoff_minutes)
+    async with BrowserAgent(headless=False if visible else None, wait_for_lock=False) as agent:
         page = agent.page
         try:
             await _open_form(page, job)
         except Exception as e:
             return ApplyResult("failed", f"could not open the application: {e}", await _shot(page, job["id"], "open"))
 
+        if await _has_password(page) and handoff_minutes:
+            await _wait_for_signin(page, handoff_minutes)
         if await _has_password(page):
             return ApplyResult("needs_you", "This site wants you signed in. Run `launchpad login "
                                             f"{job['apply_url'] or job['url']}` once, then retry.",
                                await _shot(page, job["id"], "login"))
         if await has_challenge(page):
-            if not await _wait_for_human(page, job["id"], job["title"], s.runner_handoff_minutes):
+            if not await _wait_for_human(page, job["id"], job["title"], wait):
                 return ApplyResult("needs_you", "A human check (CAPTCHA) appeared and wasn't solved in time.",
                                    await _shot(page, job["id"], "challenge"))
 
@@ -296,7 +302,7 @@ async def apply_to_job(job: dict, m: dict, resume_pdf: Path | None, *, submit: b
             return ApplyResult("needs_you", "Couldn't find the Submit button.", shot, filled)
         state, detail = await _outcome(page)
         if state == "challenge":
-            if await _wait_for_human(page, job["id"], job["title"], s.runner_handoff_minutes):
+            if await _wait_for_human(page, job["id"], job["title"], wait):
                 state, detail = await _outcome(page)
             else:
                 return ApplyResult("needs_you", "A human check appeared after Submit and wasn't solved in time.",
@@ -308,6 +314,19 @@ async def apply_to_job(job: dict, m: dict, resume_pdf: Path | None, *, submit: b
             return ApplyResult("needs_you", f"The site reported a problem: {detail}", final, filled)
         return ApplyResult("needs_you", "Submitted, but the site showed no confirmation - check the screenshot "
                                         "and your email.", final, filled)
+
+
+async def _wait_for_signin(page, minutes: int) -> None:
+    """Human check: give you time to sign in on the page, checking every few seconds."""
+    deadline = asyncio.get_event_loop().time() + minutes * 60
+    while asyncio.get_event_loop().time() < deadline:
+        await asyncio.sleep(4)
+        try:
+            if not await _has_password(page):
+                await asyncio.sleep(3)
+                return
+        except Exception:
+            return
 
 
 async def _keep_open(agent: BrowserAgent, minutes: int) -> None:

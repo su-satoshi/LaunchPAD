@@ -3,12 +3,72 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { Plus, Trash2 } from "lucide-react";
-import { Field, Loading, PageHead, Section, Tabs } from "@/components/ui";
+import { Check, Circle, Loader2, Plus, Rocket, Trash2, X } from "lucide-react";
+import clsx from "clsx";
+import { Field, Loading, PageHead, Section, Tabs, Toggle } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ago } from "@/lib/format";
+import { useLanes } from "@/lib/hooks";
 
 type Tab = "profile" | "preferences" | "sources" | "connections";
+
+// ── Optimise and start ──────────────────────────────────────────────────────
+const STEPS: [string, string][] = [["profile", "Read your profile"], ["optimise", "Optimise wording and keywords"], ["lanes", "Switch on what you chose"],
+  ["search", "Search the job sites"], ["plan", "Plan today's applications"], ["packs", "Prepare IT jobs"]];
+
+function Kickoff({ beforeStart, ready }: { beforeStart: () => Promise<unknown>; ready: boolean }) {
+  const qc = useQueryClient();
+  const [lanes, setLanes] = useState({ runner: true, coach: true });
+  const { data: k } = useQuery({ queryKey: ["kickoff"], queryFn: () => api.get<any>("/settings/kickoff"),
+    refetchInterval: (q) => ((q.state.data as any)?.running ? 2500 : false) });
+  const start = useMutation({
+    mutationFn: async () => { await beforeStart(); return api.post("/settings/profile/start", lanes); },
+    onSuccess: () => { toast("Started. Each step shows below."); qc.invalidateQueries({ queryKey: ["kickoff"] }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const undo = useMutation({ mutationFn: () => api.post("/settings/profile/undo-optimise"),
+    onSuccess: () => { toast.success("Previous profile restored"); qc.invalidateQueries({ queryKey: ["profile"] }); qc.invalidateQueries({ queryKey: ["kickoff"] }); },
+    onError: (e: Error) => toast.error(e.message) });
+  const steps = k?.steps;
+  return (
+    <section className="rounded-3xl bg-ink p-6 text-white">
+      <div className="flex flex-wrap items-start justify-between gap-5">
+        <div className="max-w-md">
+          <h2 className="font-display text-[22px] font-semibold">Optimise and start applying</h2>
+          <p className="mt-1.5 text-sm text-white/65">Tightens your summary, bullets and keywords (facts only, nothing invented, and you can undo it),
+            then searches, plans today's applications and prepares your IT jobs.</p>
+        </div>
+        <div className="flex flex-col gap-2">
+          {([["runner", "Auto-apply part-time and casual"], ["coach", "Prepare IT jobs"]] as const).map(([key, l]) => (
+            <label key={key} className="flex items-center justify-between gap-5 text-sm">{l}
+              <Toggle on={lanes[key]} onChange={(v) => setLanes({ ...lanes, [key]: v })} label={l} /></label>
+          ))}
+        </div>
+      </div>
+      <div className="mt-5 flex flex-wrap items-center gap-2.5">
+        <button className="btn bg-purple text-white hover:bg-[#7C3AED]" onClick={() => start.mutate()} disabled={!ready || k?.running || start.isPending}>
+          <Rocket size={15} />{k?.running ? "Working..." : "Optimise and start"}</button>
+        {k?.can_undo && !k?.running && <button className="btn border border-white/20 text-white hover:bg-white/10" onClick={() => undo.mutate()}>Undo optimising</button>}
+        {!ready && <span className="text-sm text-white/60">Add your name, email and experience first (or upload a resume).</span>}
+      </div>
+      {steps && (
+        <ol className="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {STEPS.map(([key, label]) => {
+            const st = steps[key] ?? { state: "waiting" };
+            return (
+              <li key={key} className="flex items-start gap-2.5 rounded-xl border border-white/10 px-3 py-2.5 text-sm">
+                {st.state === "done" ? <Check size={16} className="mt-0.5 shrink-0 text-purplesoft" /> : st.state === "running" ? <Loader2 size={16} className="mt-0.5 shrink-0 animate-spin text-white" />
+                  : st.state === "failed" ? <X size={16} className="mt-0.5 shrink-0 text-[#FF8FA3]" /> : <Circle size={16} className="mt-0.5 shrink-0 text-white/30" />}
+                <span><span className={clsx(st.state === "waiting" ? "text-white/50" : "text-white")}>{label}</span>
+                  {st.detail && <span className="block text-xs text-white/55">{st.detail}</span>}</span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}
 
 // ── Profile ─────────────────────────────────────────────────────────────────
 function ProfileTab() {
@@ -33,7 +93,9 @@ function ProfileTab() {
 
   return (
     <div className="max-w-3xl">
-      <Section title="Your resume" className="mt-0" note={data.resume_filename ? `Current: ${data.resume_filename}` : "PDF, DOCX or text"}>
+      <Kickoff ready={!!(m.name && m.email && (m.experience?.length || m.education?.length)) || !!data.has_resume_text}
+        beforeStart={() => api.put("/settings/profile", { master: m })} />
+      <Section title="Your resume" note={data.resume_filename ? `Current: ${data.resume_filename}` : "PDF, DOCX or text"}>
         <div className="panel flex flex-wrap items-center gap-3 p-5">
           <label className="btn-quiet cursor-pointer">Upload resume
             <input type="file" accept=".pdf,.docx,.txt,.md" className="sr-only" onChange={(e) => e.target.files?.[0] && upload.mutate(e.target.files[0])} />
@@ -98,8 +160,28 @@ function Num({ label, value, onChange, hint, step = 1 }: { label: string; value:
   return <Field label={label} hint={hint}><input type="number" step={step} className="input w-32" value={value} onChange={(e) => onChange(Number(e.target.value))} /></Field>;
 }
 
+function Places({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  const [add, setAdd] = useState("");
+  const push = () => { const v = add.trim().toLowerCase(); if (v && !value.includes(v)) onChange([...value, v]); setAdd(""); };
+  return (
+    <div>
+      <ul className="flex flex-wrap gap-2">
+        {value.map((v) => (
+          <li key={v} className="flex items-center gap-1 rounded-full border border-tintline bg-tint py-1 pl-3 pr-1.5 text-sm capitalize text-purpledark">{v}
+            <button className="rounded-full p-0.5 hover:bg-white" onClick={() => onChange(value.filter((x) => x !== v))} aria-label={`Remove ${v}`}><X size={13} /></button></li>
+        ))}
+      </ul>
+      <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); push(); }}>
+        <input className="input max-w-xs" placeholder="Add a suburb, city or state" value={add} onChange={(e) => setAdd(e.target.value)} />
+        <button className="btn-quiet"><Plus size={14} />Add</button>
+      </form>
+    </div>
+  );
+}
+
 function PreferencesTab() {
   const qc = useQueryClient();
+  const { lanes, set: setLane } = useLanes();
   const { data } = useQuery({ queryKey: ["prefs"], queryFn: () => api.get<any>("/settings/preferences") });
   const [p, setP] = useState<any>(null);
   useEffect(() => { if (data) setP(data); }, [data]);
@@ -117,23 +199,41 @@ function PreferencesTab() {
 
   return (
     <div className="max-w-3xl">
-      <Section title="What to look for" className="mt-0" note="LaunchPAD applies to most kinds of work for you. For IT jobs it prepares everything and you apply.">
+      <Section title="On or off" className="mt-0" note="Switch either side off any time. Planned applications go back to the pool.">
+        <div className="panel grid gap-3 p-5 sm:grid-cols-2">
+          {([["runner", "Auto-apply", "Part-time and casual, non-IT, plus IT volunteering. Applied for you."], ["coach", "IT jobs", "Part-time to full-time, grad and internships. Tailored, you apply."]] as const).map(([k, n, note]) => (
+            <label key={k} className="flex items-start justify-between gap-4 rounded-xl bg-raised p-4">
+              <span><span className="block font-medium">{n}</span><span className="mt-0.5 block text-sm text-muted">{note}</span></span>
+              <Toggle on={lanes[k]} onChange={(v) => { setLane({ [k]: v }); upd(["lanes", k], v); }} label={`${n} on or off`} />
+            </label>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="What to look for" note="LaunchPAD applies to most kinds of work for you. For IT jobs it prepares everything and you apply.">
         <ul className="panel">{p.categories.map((c: any, i: number) => (
           <li key={c.key} className="row">
-            <input type="checkbox" className="h-4 w-4 accent-[#66548A]" checked={c.enabled} onChange={(e) => upd(["categories", String(i), "enabled"], e.target.checked)} aria-label={c.label} />
+            <input type="checkbox" className="h-4 w-4 accent-[#6C2BD9]" checked={c.enabled} onChange={(e) => upd(["categories", String(i), "enabled"], e.target.checked)} aria-label={c.label} />
             <div className="min-w-0 flex-1"><p className="font-medium">{c.label}</p>
               <p className="truncate text-sm text-muted">Searches: {c.queries.join(", ")}</p></div>
             <span className="text-sm text-muted">{c.lane === "runner" ? "Applied for you" : "You apply"}</span>
           </li>))}</ul>
       </Section>
 
-      <Section title="Where and how much">
-        <div className="panel grid gap-5 p-5 sm:grid-cols-2">
-          <Field label="Places" hint="Comma separated"><input className="input" value={p.locations.join(", ")} onChange={(e) => upd(["locations"], list(e.target.value))} /></Field>
-          <Num label="Minimum pay for non-IT roles ($/hr)" value={p.pay.min_hourly_non_it} step={0.5} onChange={(n) => upd(["pay", "min_hourly_non_it"], n)} hint="IT roles and volunteering have no pay rule" />
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#66548A]" checked={p.pay.casual_unknown_pay_ok} onChange={(e) => upd(["pay", "casual_unknown_pay_ok"], e.target.checked)} />Keep casual roles that don't state pay (award casual rates clear $30/hr)</label>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#66548A]" checked={p.remote_ok} onChange={(e) => upd(["remote_ok"], e.target.checked)} />Include remote roles</label>
-          <div className="sm:col-span-2"><Field label="Never apply when the ad mentions" hint="Comma separated"><input className="input" value={p.exclude_keywords.join(", ")} onChange={(e) => upd(["exclude_keywords"], list(e.target.value))} /></Field></div>
+      <Section title="Where" note="Jobs outside these places are left out (remote roles too, unless you include them).">
+        <div className="panel p-5">
+          <Places value={p.locations} onChange={(v) => upd(["locations"], v)} />
+          <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#6C2BD9]" checked={p.remote_ok} onChange={(e) => upd(["remote_ok"], e.target.checked)} />Include remote roles</label>
+        </div>
+      </Section>
+
+      <Section title="Pay range" note="Per hour. Annual salaries are converted. 0 means no limit.">
+        <div className="panel grid gap-5 p-5 sm:grid-cols-3">
+          <Num label="Auto-apply minimum ($/hr)" value={p.pay.min_hourly_non_it} step={0.5} onChange={(n) => upd(["pay", "min_hourly_non_it"], n)} hint="Volunteering has no pay rule" />
+          <Num label="IT jobs minimum ($/hr)" value={p.pay.min_hourly_it ?? 0} step={0.5} onChange={(n) => upd(["pay", "min_hourly_it"], n)} hint="0 = any pay" />
+          <Num label="Maximum ($/hr)" value={p.pay.max_hourly ?? 0} step={1} onChange={(n) => upd(["pay", "max_hourly"], n)} hint="Leaves out senior roles. 0 = none" />
+          <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" className="h-4 w-4 accent-[#6C2BD9]" checked={p.pay.casual_unknown_pay_ok} onChange={(e) => upd(["pay", "casual_unknown_pay_ok"], e.target.checked)} />Keep casual roles that don't state pay (award casual rates clear $30/hr)</label>
+          <div className="sm:col-span-3"><Field label="Never apply when the ad mentions" hint="Comma separated"><input className="input" value={p.exclude_keywords.join(", ")} onChange={(e) => upd(["exclude_keywords"], list(e.target.value))} /></Field></div>
         </div>
       </Section>
 
@@ -147,7 +247,7 @@ function PreferencesTab() {
           <Num label="Forms for you, per day" value={p.runner.max_assisted_per_day} onChange={(n) => upd(["runner", "max_assisted_per_day"], n)} hint="LinkedIn, Seek, Workday" />
           <Num label="Minimum fit (0 to 1)" value={p.runner.min_score} step={0.05} onChange={(n) => upd(["runner", "min_score"], n)} />
           <Num label="Ignore ads older than (days)" value={p.runner.max_job_age_days} onChange={(n) => upd(["runner", "max_job_age_days"], n)} />
-          <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" className="h-4 w-4 accent-[#66548A]" checked={p.runner.adaptive} onChange={(e) => upd(["runner", "adaptive"], e.target.checked)} />Adjust the target weekly from results</label>
+          <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" className="h-4 w-4 accent-[#6C2BD9]" checked={p.runner.adaptive} onChange={(e) => upd(["runner", "adaptive"], e.target.checked)} />Adjust the target weekly from results</label>
         </div>
       </Section>
 
@@ -187,7 +287,7 @@ function SourcesTab() {
       <Section title="Where LaunchPAD looks" className="mt-0" note="LinkedIn, Seek and Indeed don't allow automated applying, so the most they can be is 'You press Submit'.">
         <ul className="panel">{boards.map((d) => (
           <li key={d.id} className="row flex-wrap">
-            <input type="checkbox" className="h-4 w-4 accent-[#66548A]" checked={d.enabled} onChange={(e) => upd.mutate([d.id, { enabled: e.target.checked }])} aria-label={`Use ${d.name}`} />
+            <input type="checkbox" className="h-4 w-4 accent-[#6C2BD9]" checked={d.enabled} onChange={(e) => upd.mutate([d.id, { enabled: e.target.checked }])} aria-label={`Use ${d.name}`} />
             <div className="min-w-0 flex-1">
               <p className="font-medium">{d.name}</p>
               <p className="truncate text-sm text-muted">{d.notes || d.kind}{d.last_run_at && `, ${d.last_count} new ${ago(d.last_run_at)}`}</p>

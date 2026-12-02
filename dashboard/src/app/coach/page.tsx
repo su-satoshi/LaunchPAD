@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { Chip, Empty, Loading, PageHead, Status, Tabs } from "@/components/ui";
+import { Chip, Empty, LaneSwitch, Loading, PageHead, Status, Tabs } from "@/components/ui";
+import { useLanes } from "@/lib/hooks";
 import { CompanyMark, JobMeta } from "@/components/JobRow";
 import { api, type Pack } from "@/lib/api";
 import { ago, jobType, pay } from "@/lib/format";
@@ -19,9 +20,13 @@ export default function CoachPage() {
     mutationFn: () => api.post("/packs/build-today"),
     onSuccess: () => { toast("Preparing today's IT jobs. Each one appears here when it's ready."); setTimeout(() => qc.invalidateQueries({ queryKey: ["packs"] }), 4000); },
   });
+  const { lanes, set } = useLanes();
   return (
     <div>
-      <PageHead title="IT jobs" action={<button className="btn-quiet" onClick={() => build.mutate()} disabled={build.isPending}>Prepare today's IT jobs</button>}>
+      <PageHead title="IT jobs" action={<>
+        <LaneSwitch name="IT jobs" on={lanes.coach} onChange={(v) => set({ coach: v })} />
+        <button className="btn-quiet" onClick={() => build.mutate()} disabled={build.isPending || !lanes.coach}>Prepare today's IT jobs</button>
+      </>}>
         For each good IT job, LaunchPAD writes a resume and cover letter just for that job, checks every line is true,
         and finds people who could refer you. You read them and apply.
       </PageHead>
@@ -33,7 +38,7 @@ export default function CoachPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {data.map((p) => (
-            <Link key={p.id} href={`/coach/${p.id}`} className="panel block p-5 transition-colors hover:border-[#D8CCB4]">
+            <Link key={p.id} href={`/coach/${p.id}`} className="panel block p-5 transition-colors hover:border-purplesoft">
               <div className="flex items-start gap-3.5">
                 <CompanyMark name={p.job.company} />
                 <div className="min-w-0 flex-1">

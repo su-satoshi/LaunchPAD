@@ -114,6 +114,64 @@ def mock(job_id: int, body: dict, db: Session = Depends(get_db)):
     return mock_turn(db, job_id, history[-10:], str(body.get("audience") or "hiring manager"))
 
 
+# ── interview coach ──────────────────────────────────────────────────────────
+
+@router.get("/interview/jobs")
+def interview_jobs(db: Session = Depends(get_db)):
+    """Roles worth practising for: interviews first, then IT jobs you applied to or have a pack for."""
+    from launchpad.db import InterviewSession
+    from sqlalchemy import or_
+    rows = list(db.scalars(select(Job).where(or_(Job.outcome.in_(("interview", "assessment")),
+                                                 (Job.is_it.is_(True)) & (Job.status.in_(("applied", "pack")))))
+                           .order_by(Job.outcome.desc(), Job.found_at.desc()).limit(40)))
+    preps = {p.job_id for p in db.scalars(select(Prep))}
+    out = []
+    for j in rows:
+        sessions = list(db.scalars(select(InterviewSession).where(InterviewSession.job_id == j.id)
+                                   .order_by(InterviewSession.created_at.desc())))
+        nxt = db.scalar(select(Reminder).where(Reminder.job_id == j.id, Reminder.kind == "interview",
+                                               Reminder.done.is_(False)).order_by(Reminder.due_at))
+        out.append({"job": S.job(j), "has_prep": j.id in preps, "sessions": len(sessions),
+                    "best_score": max((x.score or 0 for x in sessions), default=None) if sessions else None,
+                    "interview_at": S.reminder(nxt)["due_at"] if nxt else None})
+    return out
+
+
+@router.get("/interview/sessions")
+def interview_sessions(job_id: int, db: Session = Depends(get_db)):
+    from launchpad.db import InterviewSession
+    rows = db.scalars(select(InterviewSession).where(InterviewSession.job_id == job_id)
+                      .order_by(InterviewSession.created_at.desc()).limit(20))
+    return [{"id": x.id, "audience": x.audience, "turns": x.turns, "score": x.score,
+             "created_at": S._t(x.created_at)} for x in rows]
+
+
+@router.post("/interview/sessions")
+def interview_start(body: dict, db: Session = Depends(get_db)):
+    from launchpad.coach.prep import session_turn
+    from launchpad.db import InterviewSession
+    job_id = body.get("job_id")
+    if not isinstance(job_id, int) or not db.get(Job, job_id):
+        raise HTTPException(422, "give a job_id")
+    audience = str(body.get("audience") or "hiring manager")[:60]
+    s = InterviewSession(job_id=job_id, audience=audience, turns=[])
+    db.add(s)
+    db.commit()
+    return session_turn(db, s.id)
+
+
+@router.post("/interview/sessions/{sid}/answer")
+def interview_answer(sid: int, body: dict, db: Session = Depends(get_db)):
+    from launchpad.coach.prep import session_turn
+    answer = str(body.get("answer") or "").strip()
+    if not answer:
+        raise HTTPException(422, "type an answer")
+    try:
+        return session_turn(db, sid, answer)
+    except ValueError as e:
+        raise HTTPException(404, str(e)) from e
+
+
 # ── outreach ─────────────────────────────────────────────────────────────────
 
 @router.get("/outreach")
@@ -164,8 +222,8 @@ def dismiss(oid: int, db: Session = Depends(get_db)):
 async def forum_post(body: dict):
     from launchpad.coach.outreach import draft_open_to_work
     platform = body.get("platform")
-    if platform not in ("reddit", "linkedin", "glassdoor"):
-        raise HTTPException(422, "platform must be reddit, linkedin or glassdoor")
+    if platform not in ("reddit", "linkedin", "glassdoor", "x"):
+        raise HTTPException(422, "platform must be reddit, linkedin, x or glassdoor")
     target = str(body.get("target") or "").removeprefix("r/").strip()
     if platform == "reddit" and not target.replace("_", "").isalnum():
         raise HTTPException(422, "give a subreddit name")
@@ -182,6 +240,54 @@ async def forum_post(body: dict):
 async def find_threads():
     from launchpad.coach.outreach import discover_referral_replies
     return {"drafted": await discover_referral_replies()}
+
+
+# ── social ───────────────────────────────────────────────────────────────────
+
+@router.get("/social/summary")
+def social_summary(db: Session = Depends(get_db)):
+    from launchpad.coach.social import summary
+    return summary(db)
+
+
+@router.post("/social/scan/{platform}")
+async def social_scan(platform: str):
+    from launchpad.coach.social import PLATFORMS, scan_hiring_posts
+    if platform not in PLATFORMS:
+        raise HTTPException(422, "platform must be reddit, linkedin, x or glassdoor")
+    spawn(scan_hiring_posts(platform))
+    return {"started": True}
+
+
+@router.post("/social/check-replies")
+async def social_check():
+    from launchpad.coach.social import check_replies
+    spawn(check_replies())
+    return {"started": True}
+
+
+@router.post("/outreach/{oid}/seen")
+def outreach_seen(oid: int, db: Session = Depends(get_db)):
+    o = db.get(Outreach, oid)
+    if not o:
+        raise HTTPException(404, "not found")
+    o.replies_seen = o.reply_count or 0
+    db.commit()
+    return S.outreach(o)
+
+
+@router.post("/email/cold")
+async def cold_email(body: dict):
+    from launchpad.coach.social import draft_cold_email
+    try:
+        o = await draft_cold_email(str(body.get("to") or "").strip(), str(body.get("name") or "").strip(),
+                                   str(body.get("company") or "").strip(), str(body.get("purpose") or "").strip(),
+                                   body.get("job_id"))
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    except RuntimeError as e:
+        raise HTTPException(502, str(e)) from e
+    return S.outreach(o)
 
 
 # ── inbox & reminders ────────────────────────────────────────────────────────

@@ -93,9 +93,22 @@ def full_filter(job: Job, prefs: dict) -> str | None:
     else:
         if job.job_type and job.job_type not in lane["job_types"]:
             return f"{job.job_type.replace('_', ' ')} role not in your Coach job types"
+        it_floor = float(prefs["pay"].get("min_hourly_it") or 0)
+        if it_floor and job.pay_hourly is not None and _top_hourly(job, prefs) < it_floor:
+            return f"pay about ${_top_hourly(job, prefs):.2f}/hr is under your ${it_floor:.0f}/hr IT floor"
+    ceiling = float(prefs["pay"].get("max_hourly") or 0)
+    if ceiling and job.pay_hourly is not None and job.pay_hourly > ceiling:
+        return f"pay about ${job.pay_hourly:.2f}/hr is above your ${ceiling:.0f}/hr ceiling"
     if yrs is not None and yrs > int(lane.get("max_years_required", 3)):
         return f"asks for {yrs}+ years of experience"
     return None
+
+
+def _top_hourly(job: Job, prefs: dict) -> float:
+    top = job.pay_max if job.pay_period == "hour" and job.pay_max else (job.pay_hourly or 0)
+    if job.pay_period == "year" and job.pay_max:
+        top = job.pay_max / prefs["pay"]["hours_per_year"]
+    return float(top or 0)
 
 
 def _pay_rule(job: Job, prefs: dict) -> str | None:

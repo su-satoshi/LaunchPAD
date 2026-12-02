@@ -1,42 +1,89 @@
 "use client";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { SlidersHorizontal } from "lucide-react";
 import { Empty, Loading, PageHead, Tabs } from "@/components/ui";
+import { CompanyMark } from "@/components/JobRow";
 import { api, type Job } from "@/lib/api";
 import { ago, jobType, pay } from "@/lib/format";
+import { usePrefs } from "@/lib/hooks";
 
 type Tab = "ready" | "filtered" | "skipped" | "applied";
 const STATUS: Record<Tab, string> = { ready: "ready,queued,pack", filtered: "filtered", skipped: "skipped,expired", applied: "applied" };
+const TYPES = [["", "Any type"], ["casual", "Casual"], ["part_time", "Part-time"], ["full_time", "Full-time"], ["graduate", "Graduate"],
+  ["internship", "Internship"], ["contract", "Contract"], ["volunteer", "Volunteer"]];
+
+function useDebounced<T>(v: T, ms = 350) {
+  const [d, setD] = useState(v);
+  useEffect(() => { const t = setTimeout(() => setD(v), ms); return () => clearTimeout(t); }, [v, ms]);
+  return d;
+}
 
 function Inner() {
   const params = useSearchParams();
+  const prefs = usePrefs();
   const [tab, setTab] = useState<Tab>("ready");
-  const [q, setQ] = useState(params.get("q") ?? "");
-  const { data, isLoading } = useQuery({
-    queryKey: ["jobs", tab, q],
-    queryFn: () => api.get<{ total: number; jobs: Job[] }>(`/jobs?status=${STATUS[tab]}&limit=200${q ? `&q=${encodeURIComponent(q)}` : ""}`),
-  });
+  const [f, setF] = useState({ q: params.get("q") ?? "", location: "", payMin: "", payMax: "", lane: "", type: "" });
+  const df = useDebounced(f);
+  const qs = new URLSearchParams({ status: STATUS[tab], limit: "200" });
+  if (df.q) qs.set("q", df.q);
+  if (df.location) qs.set("location", df.location);
+  if (df.payMin) qs.set("pay_min", df.payMin);
+  if (df.payMax) qs.set("pay_max", df.payMax);
+  if (df.lane) qs.set("lane", df.lane);
+  if (df.type) qs.set("job_type", df.type);
+  const { data, isLoading } = useQuery({ queryKey: ["jobs", qs.toString()], queryFn: () => api.get<{ total: number; jobs: Job[] }>(`/jobs?${qs}`) });
+  const areas: string[] = prefs.data?.locations ?? [];
+  const any = f.location || f.payMin || f.payMax || f.lane || f.type;
+
   return (
     <div>
-      <PageHead title="Everything found">
-        Every posting LaunchPAD has seen, and why it was kept or left out. Rules run before any AI, so most
-        jobs stop at the first step for free.
+      <PageHead title="All jobs">
+        Every job LaunchPAD has found, and why each was kept or left out. Filter by place, pay and type. Your search
+        areas and pay floor are set in Settings &gt; Preferences.
       </PageHead>
-      <div className="mb-4 max-w-sm"><input className="input" placeholder="Search title or company" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+
+      <div className="panel mb-6 p-4">
+        <p className="mb-3 flex items-center gap-2 text-sm font-medium"><SlidersHorizontal size={15} className="text-purple" />Filters
+          {any && <button className="ml-auto text-xs font-medium text-purple" onClick={() => setF({ ...f, location: "", payMin: "", payMax: "", lane: "", type: "" })}>Clear</button>}</p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+          <input className="input lg:col-span-2" placeholder="Title or company" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} aria-label="Search title or company" />
+          <input className="input lg:col-span-2" placeholder="Location, e.g. Melbourne, Box Hill" value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} aria-label="Location" list="areas" />
+          <datalist id="areas">{areas.map((a) => <option key={a} value={a} />)}</datalist>
+          <div className="flex items-center gap-2 lg:col-span-2">
+            <input className="input" inputMode="decimal" placeholder="Min $/hr" value={f.payMin} onChange={(e) => setF({ ...f, payMin: e.target.value.replace(/[^\d.]/g, "") })} aria-label="Minimum pay per hour" />
+            <span className="text-muted">to</span>
+            <input className="input" inputMode="decimal" placeholder="Max $/hr" value={f.payMax} onChange={(e) => setF({ ...f, payMax: e.target.value.replace(/[^\d.]/g, "") })} aria-label="Maximum pay per hour" />
+          </div>
+          <select className="input lg:col-span-3" value={f.lane} onChange={(e) => setF({ ...f, lane: e.target.value })} aria-label="Which kind">
+            <option value="">Auto-apply and IT jobs</option><option value="runner">Auto-apply (part-time and casual)</option><option value="coach">IT jobs</option>
+          </select>
+          <select className="input lg:col-span-3" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} aria-label="Job type">
+            {TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+        </div>
+        {(f.payMin || f.payMax) && <p className="mt-2 text-xs text-muted">Pay filters only show jobs that state their pay.</p>}
+      </div>
+
       <Tabs value={tab} onChange={setTab} tabs={[{ value: "ready", label: "Worth applying" }, { value: "applied", label: "Applied" },
         { value: "filtered", label: "Left out by rules" }, { value: "skipped", label: "Skipped or expired" }]} />
-      {isLoading ? <Loading /> : !data?.jobs.length ? <Empty>Nothing here yet.</Empty> : (
+      {isLoading ? <Loading /> : !data?.jobs.length ? <Empty>No jobs match.</Empty> : (
         <ul className="panel">
           {data.jobs.map((j) => (
-            <li key={j.id} className="row">
+            <li key={j.id} className="row items-start">
+              <CompanyMark name={j.company} />
               <div className="min-w-0 flex-1">
-                <a href={j.url ?? "#"} target="_blank" rel="noreferrer noopener" className="block truncate font-medium hover:underline">{j.title}</a>
-                <p className="truncate text-sm text-muted">{[j.company, j.location, jobType(j.job_type), pay(j), j.source, ago(j.found_at)].filter(Boolean).join(", ")}</p>
+                <a href={j.url ?? "#"} target="_blank" rel="noreferrer noopener" className="block truncate font-medium hover:text-purple">{j.title}</a>
+                <p className="truncate text-sm text-muted">{[j.company, j.location, jobType(j.job_type), j.source, ago(j.found_at)].filter(Boolean).join(", ")}</p>
                 {j.filter_reason && <p className="mt-0.5 text-sm text-bad">{j.filter_reason}</p>}
                 {j.safety_flags.length > 0 && <p className="mt-0.5 text-sm text-bad">Ad contained text aimed at AI: removed before reading</p>}
               </div>
-              {j.score !== null && <span className="text-sm tabular-nums text-muted">{Math.round(j.score * 100)}% fit</span>}
+              <div className="flex shrink-0 flex-col items-end gap-1">
+                {pay(j) && <span className="text-sm font-medium">{pay(j)}</span>}
+                <span className="chip border-line bg-raised text-muted">{j.lane === "coach" ? "IT" : "Auto"}</span>
+                {j.score !== null && <span className="text-xs tabular-nums text-muted">{Math.round(j.score * 100)}% fit</span>}
+              </div>
             </li>
           ))}
         </ul>

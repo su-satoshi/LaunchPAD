@@ -113,6 +113,23 @@ def list_recent(query: str, max_results: int = 50) -> list[dict]:
     return out
 
 
+def thread_replies(thread_id: str) -> list[dict]:
+    """Messages in a thread that someone else sent (replies to your cold email)."""
+    svc = service()
+    me = (svc.users().getProfile(userId="me").execute().get("emailAddress") or "").lower()
+    t = svc.users().threads().get(userId="me", id=thread_id, format="metadata",
+                                  metadataHeaders=["From", "Date"]).execute()
+    out = []
+    for m in t.get("messages", [])[1:]:
+        headers = {h["name"].lower(): h["value"] for h in m.get("payload", {}).get("headers", [])}
+        sender = headers.get("from", "")
+        if me and me in sender.lower():
+            continue
+        out.append({"author": sender[:200], "text": html.unescape(m.get("snippet", ""))[:800],
+                    "at": int(m.get("internalDate", "0")) // 1000, "url": ""})
+    return out
+
+
 # ── connect (OAuth, one-shot local redirect server) ─────────────────────────
 
 _oauth_lock = threading.Lock()
