@@ -62,7 +62,7 @@ export default function Nav() {
                 className={clsx("-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 pb-2.5 pt-1.5 text-sm transition-colors",
                   on ? "border-ink font-medium text-fg" : "border-transparent text-muted hover:text-fg")}>
                 {l.label}
-                {!!n && <span className="rounded-full bg-cream px-1.5 text-[11px] font-semibold text-cocoaink">{n}</span>}
+                {!!n && <span className="rounded-full bg-[#E4EEF7] px-1.5 text-[11px] font-semibold text-skyink">{n}</span>}
               </Link>
             );
           })}
@@ -79,7 +79,7 @@ export default function Nav() {
               className={clsx("relative flex min-h-[48px] flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium", on ? "text-fg" : "text-muted")}>
               <Icon size={20} aria-hidden="true" />
               {l.href === "/settings" ? "More" : l.label}
-              {!!n && <span className="absolute right-[24%] top-0.5 h-2 w-2 rounded-full bg-cocoa" />}
+              {!!n && <span className="absolute right-[24%] top-0.5 h-2 w-2 rounded-full bg-[#6F9BC2]" />}
             </Link>
           );
         })}

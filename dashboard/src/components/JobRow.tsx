@@ -6,7 +6,7 @@ import type { Job } from "@/lib/api";
 export function CompanyMark({ name }: { name: string }) {
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
   return (
-    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-raised font-display text-[13px] font-semibold text-cocoaink" aria-hidden="true">
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-sky bg-[#E4EEF7] font-display text-[13px] font-semibold text-skyink" aria-hidden="true">
       {initials}
     </span>
   );

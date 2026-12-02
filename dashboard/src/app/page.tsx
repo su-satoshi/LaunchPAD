@@ -44,7 +44,7 @@ export default function TodayPage() {
     <div>
       {!data.profile_ready && (
         <div className="band mb-6">
-          <p className="text-[15px]">Set up your profile first. LaunchPAD writes every application from it.</p>
+          <p className="text-[15px] font-medium">Set up your profile first. LaunchPAD writes every application from it.</p>
           <Link href="/start" className="btn-primary">Get started</Link>
         </div>
       )}
