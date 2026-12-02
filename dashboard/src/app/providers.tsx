@@ -10,7 +10,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       {children}
-      <Toaster position="bottom-right" toastOptions={{ style: { background: "#16213A", color: "#fff", fontSize: 14 } }} />
+      <Toaster position="bottom-right" toastOptions={{ style: { background: "#17223F", color: "#EAF0FF", border: "1px solid #22304F", fontSize: 14 } }} />
     </QueryClientProvider>
   );
 }

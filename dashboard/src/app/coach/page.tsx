@@ -32,17 +32,17 @@ export default function CoachPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {data.map((p) => (
-            <Link key={p.id} href={`/coach/${p.id}`} className="panel block p-5 transition-colors hover:border-slate/40">
+            <Link key={p.id} href={`/coach/${p.id}`} className="panel block p-5 transition-colors hover:border-muted/40">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h3 className="truncate font-semibold">{p.job.title}</h3>
-                  <p className="truncate text-sm text-slate">{[p.job.company, p.job.location].filter(Boolean).join(", ")}</p>
+                  <p className="truncate text-sm text-muted">{[p.job.company, p.job.location].filter(Boolean).join(", ")}</p>
                 </div>
                 <Status status={p.status} />
               </div>
               {p.summary && <p className="mt-3 line-clamp-3 text-sm leading-relaxed">{p.summary}</p>}
-              {p.error && <p className="mt-3 text-sm text-hold">{p.error}</p>}
-              <p className="mt-3 text-sm text-slate">
+              {p.error && <p className="mt-3 text-sm text-bad">{p.error}</p>}
+              <p className="mt-3 text-sm text-muted">
                 {[p.verdict && `${p.verdict} fit`, jobType(p.job.job_type), pay(p.job), ago(p.created_at)].filter(Boolean).join(", ")}
               </p>
             </Link>

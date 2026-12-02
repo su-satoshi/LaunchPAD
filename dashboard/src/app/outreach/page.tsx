@@ -29,10 +29,10 @@ function Draft({ o }: { o: Outreach }) {
     <article className="panel p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm"><span className="font-medium">{KIND[o.kind] ?? o.kind}</span>
-          <span className="text-slate"> on {PLACE[o.platform] ?? o.platform}{o.source_note && `, ${o.source_note}`}, {ago(o.created_at)}</span></p>
+          <span className="text-muted"> on {PLACE[o.platform] ?? o.platform}{o.source_note && `, ${o.source_note}`}, {ago(o.created_at)}</span></p>
         <Status status={o.status} />
       </div>
-      {o.result && o.status === "failed" && <p className="mt-2 text-sm text-hold">{o.result}</p>}
+      {o.result && o.status === "failed" && <p className="mt-2 text-sm text-bad">{o.result}</p>}
       <div className="mt-4 space-y-3">
         {isThread ? (
           <p className="text-sm">Thread: <a className="underline" href={o.target} target="_blank" rel="noreferrer noopener">{o.subject}</a></p>

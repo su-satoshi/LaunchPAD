@@ -11,12 +11,12 @@ function Step({ n, done, title, children }: { n: number; done: boolean; title: s
   return (
     <li className="grid grid-cols-[40px_1fr] gap-4 border-b border-line py-6 last:border-0">
       <span className={clsx("flex h-9 w-9 items-center justify-center rounded-full text-sm font-semibold",
-        done ? "bg-go text-white" : "bg-white text-ink shadow-[0_0_0_1px_#DFE3EA]")}>
+        done ? "bg-ok text-onsolar" : "bg-surface text-fg shadow-[0_0_0_1px_#22304F]")}>
         {done ? <Check size={16} /> : n}
       </span>
       <div>
         <h2 className="text-[17px] font-semibold">{title}</h2>
-        <div className="mt-1.5 text-[15px] leading-relaxed text-slate">{children}</div>
+        <div className="mt-1.5 text-[15px] leading-relaxed text-muted">{children}</div>
       </div>
     </li>
   );
@@ -37,7 +37,7 @@ export default function StartPage() {
   return (
     <div className="mx-auto max-w-2xl">
       <h1 className="h1">Get LaunchPAD ready</h1>
-      <p className="mt-2 text-[15px] leading-relaxed text-slate">
+      <p className="mt-2 text-[15px] leading-relaxed text-muted">
         About fifteen minutes, once. After that it searches, applies to part-time and casual roles for you across the
         day, and prepares your IT applications for you to review.
       </p>

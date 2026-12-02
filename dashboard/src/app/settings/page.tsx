@@ -41,7 +41,7 @@ function ProfileTab() {
           <button className="btn-primary" onClick={() => build.mutate()} disabled={!data.has_resume_text || build.isPending}>
             {build.isPending ? "Building, about a minute…" : "Build my profile from it"}
           </button>
-          <span className="text-sm text-slate">Your answers and links are kept when you rebuild.</span>
+          <span className="text-sm text-muted">Your answers and links are kept when you rebuild.</span>
         </div>
       </Section>
 
@@ -59,7 +59,7 @@ function ProfileTab() {
         {m.experience?.length > 0 && (
           <ul className="panel mt-4">{m.experience.map((e: any, i: number) => (
             <li key={i} className="row items-start text-sm"><div className="flex-1"><p className="font-medium">{e.title}, {e.company}</p>
-              <p className="text-slate">{e.start} to {e.end || "present"}{e.tags?.length ? `. Used for: ${e.tags.join(", ")}` : ""}</p></div></li>))}</ul>
+              <p className="text-muted">{e.start} to {e.end || "present"}{e.tags?.length ? `. Used for: ${e.tags.join(", ")}` : ""}</p></div></li>))}</ul>
         )}
       </Section>
 
@@ -120,10 +120,10 @@ function PreferencesTab() {
       <Section title="What to look for" className="mt-0" note="Each kind of work goes to a lane: the Runner applies for you, the Coach prepares IT roles for you to review.">
         <ul className="panel">{p.categories.map((c: any, i: number) => (
           <li key={c.key} className="row">
-            <input type="checkbox" className="h-4 w-4 accent-[#16213A]" checked={c.enabled} onChange={(e) => upd(["categories", String(i), "enabled"], e.target.checked)} aria-label={c.label} />
+            <input type="checkbox" className="h-4 w-4 accent-[#FFB547]" checked={c.enabled} onChange={(e) => upd(["categories", String(i), "enabled"], e.target.checked)} aria-label={c.label} />
             <div className="min-w-0 flex-1"><p className="font-medium">{c.label}</p>
-              <p className="truncate text-sm text-slate">Searches: {c.queries.join(", ")}</p></div>
-            <span className="text-sm text-slate">{c.lane === "runner" ? "Runner applies" : "Coach prepares"}</span>
+              <p className="truncate text-sm text-muted">Searches: {c.queries.join(", ")}</p></div>
+            <span className="text-sm text-muted">{c.lane === "runner" ? "Runner applies" : "Coach prepares"}</span>
           </li>))}</ul>
       </Section>
 
@@ -131,8 +131,8 @@ function PreferencesTab() {
         <div className="panel grid gap-5 p-5 sm:grid-cols-2">
           <Field label="Places" hint="Comma separated"><input className="input" value={p.locations.join(", ")} onChange={(e) => upd(["locations"], list(e.target.value))} /></Field>
           <Num label="Minimum pay for non-IT roles ($/hr)" value={p.pay.min_hourly_non_it} step={0.5} onChange={(n) => upd(["pay", "min_hourly_non_it"], n)} hint="IT roles and volunteering have no pay rule" />
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#16213A]" checked={p.pay.casual_unknown_pay_ok} onChange={(e) => upd(["pay", "casual_unknown_pay_ok"], e.target.checked)} />Keep casual roles that don't state pay (award casual rates clear $30/hr)</label>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#16213A]" checked={p.remote_ok} onChange={(e) => upd(["remote_ok"], e.target.checked)} />Include remote roles</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#FFB547]" checked={p.pay.casual_unknown_pay_ok} onChange={(e) => upd(["pay", "casual_unknown_pay_ok"], e.target.checked)} />Keep casual roles that don't state pay (award casual rates clear $30/hr)</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#FFB547]" checked={p.remote_ok} onChange={(e) => upd(["remote_ok"], e.target.checked)} />Include remote roles</label>
           <div className="sm:col-span-2"><Field label="Never apply when the ad mentions" hint="Comma separated"><input className="input" value={p.exclude_keywords.join(", ")} onChange={(e) => upd(["exclude_keywords"], list(e.target.value))} /></Field></div>
         </div>
       </Section>
@@ -147,7 +147,7 @@ function PreferencesTab() {
           <Num label="Forms for you, per day" value={p.runner.max_assisted_per_day} onChange={(n) => upd(["runner", "max_assisted_per_day"], n)} hint="LinkedIn, Seek, Workday" />
           <Num label="Minimum fit (0 to 1)" value={p.runner.min_score} step={0.05} onChange={(n) => upd(["runner", "min_score"], n)} />
           <Num label="Ignore ads older than (days)" value={p.runner.max_job_age_days} onChange={(n) => upd(["runner", "max_job_age_days"], n)} />
-          <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" className="h-4 w-4 accent-[#16213A]" checked={p.runner.adaptive} onChange={(e) => upd(["runner", "adaptive"], e.target.checked)} />Adjust the target weekly from results</label>
+          <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" className="h-4 w-4 accent-[#FFB547]" checked={p.runner.adaptive} onChange={(e) => upd(["runner", "adaptive"], e.target.checked)} />Adjust the target weekly from results</label>
         </div>
       </Section>
 
@@ -187,11 +187,11 @@ function SourcesTab() {
       <Section title="Where LaunchPAD looks" className="mt-0" note="LinkedIn, Seek and Indeed don't allow automated applying, so the most they can be is 'You press Submit'.">
         <ul className="panel">{boards.map((d) => (
           <li key={d.id} className="row flex-wrap">
-            <input type="checkbox" className="h-4 w-4 accent-[#16213A]" checked={d.enabled} onChange={(e) => upd.mutate([d.id, { enabled: e.target.checked }])} aria-label={`Use ${d.name}`} />
+            <input type="checkbox" className="h-4 w-4 accent-[#FFB547]" checked={d.enabled} onChange={(e) => upd.mutate([d.id, { enabled: e.target.checked }])} aria-label={`Use ${d.name}`} />
             <div className="min-w-0 flex-1">
               <p className="font-medium">{d.name}</p>
-              <p className="truncate text-sm text-slate">{d.notes || d.kind}{d.last_run_at && `, ${d.last_count} new ${ago(d.last_run_at)}`}</p>
-              {d.last_error && <p className="truncate text-sm text-hold">Last run: {d.last_error}</p>}
+              <p className="truncate text-sm text-muted">{d.notes || d.kind}{d.last_run_at && `, ${d.last_count} new ${ago(d.last_run_at)}`}</p>
+              {d.last_error && <p className="truncate text-sm text-bad">Last run: {d.last_error}</p>}
             </div>
             <select className="input w-44" value={d.mode} onChange={(e) => upd.mutate([d.id, { mode: e.target.value }])}>
               {["auto", "assisted", "search", "off"].map((m) => <option key={m} value={m}>{MODE_HELP[m]}</option>)}
@@ -238,9 +238,9 @@ function ConnectionsTab() {
         <div className="panel flex flex-wrap items-center justify-between gap-4 p-5">
           <div className="max-w-md text-sm">
             <p className="font-medium">{live ? "Live: the Runner submits applications" : "Practice: the Runner fills forms but never presses Submit"}</p>
-            <p className="mt-1 text-slate">{live ? "Switch back to practice any time." : "Check a few practice screenshots in Applications, then go live."}</p>
+            <p className="mt-1 text-muted">{live ? "Switch back to practice any time." : "Check a few practice screenshots in Applications, then go live."}</p>
           </div>
-          <button className={live ? "btn-quiet" : "btn bg-runway text-ink hover:bg-[#ffc83a]"} onClick={() => mode.mutate(live ? "dry_run" : "live")}>
+          <button className={live ? "btn-quiet" : "btn-primary"} onClick={() => mode.mutate(live ? "dry_run" : "live")}>
             {live ? "Switch to practice" : "Go live"}
           </button>
         </div>
@@ -248,15 +248,15 @@ function ConnectionsTab() {
       <Section title="Connections">
         <ul className="panel text-sm">
           <li className="row"><span className="w-40 shrink-0 font-medium">AI</span>
-            <span className="flex-1 text-slate">{s.anthropic_key ? `Connected. Fast work on ${s.models.fast}, writing on ${s.models.write}. Monthly cap $${s.budget_usd}.` : "Add ANTHROPIC_API_KEY to the .env file, then restart."}</span></li>
+            <span className="flex-1 text-muted">{s.anthropic_key ? `Connected. Fast work on ${s.models.fast}, writing on ${s.models.write}. Monthly cap $${s.budget_usd}.` : "Add ANTHROPIC_API_KEY to the .env file, then restart."}</span></li>
           <li className="row"><span className="w-40 shrink-0 font-medium">Gmail</span>
-            <span className="flex-1 text-slate">{s.gmail_connected ? "Connected" : s.gmail_credentials_file ? "Ready to connect" : "Add gmail_credentials.json first (see the setup guide)"}</span>
+            <span className="flex-1 text-muted">{s.gmail_connected ? "Connected" : s.gmail_credentials_file ? "Ready to connect" : "Add gmail_credentials.json first (see the setup guide)"}</span>
             {!s.gmail_connected && s.gmail_credentials_file && <button className="btn-primary" onClick={() => gmail.mutate()}>Connect Gmail</button>}</li>
           <li className="row"><span className="w-40 shrink-0 font-medium">Phone alerts</span>
-            <span className="flex-1 text-slate">{s.ntfy ? "Set up" : "Add NTFY_URL to .env and subscribe in the ntfy app"}</span>
+            <span className="flex-1 text-muted">{s.ntfy ? "Set up" : "Add NTFY_URL to .env and subscribe in the ntfy app"}</span>
             <button className="btn-quiet" onClick={() => alert.mutate()}>Send a test</button></li>
           <li className="row"><span className="w-40 shrink-0 font-medium">Browser</span>
-            <span className="flex-1 text-slate">{s.browser.profile_exists ? "LaunchPAD Chrome profile ready" : "Created the first time you sign in below"}{s.browser.stagehand_installed ? ", smart browsing on" : ""}</span></li>
+            <span className="flex-1 text-muted">{s.browser.profile_exists ? "LaunchPAD Chrome profile ready" : "Created the first time you sign in below"}{s.browser.stagehand_installed ? ", smart browsing on" : ""}</span></li>
         </ul>
       </Section>
       <Section title="Sign in once" note="Opens the LaunchPAD Chrome window on your Mac. Sign in, then close the window. LaunchPAD never sees your password.">

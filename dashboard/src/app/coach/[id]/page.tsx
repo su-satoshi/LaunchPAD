@@ -8,7 +8,7 @@ import { Loading, Section, Status } from "@/components/ui";
 import { api, type Outreach, type Pack } from "@/lib/api";
 import { jobType, pay } from "@/lib/format";
 
-const MATCH: Record<string, string> = { strong: "text-go", partial: "text-ink", none: "text-hold" };
+const MATCH: Record<string, string> = { strong: "text-ok", partial: "text-fg", none: "text-bad" };
 
 function copy(text: string) {
   navigator.clipboard.writeText(text).then(() => toast.success("Copied"));
@@ -38,11 +38,11 @@ export default function PackPage() {
 
   return (
     <div className="max-w-3xl">
-      <Link href="/coach" className="text-sm text-slate hover:text-ink">IT coach</Link>
+      <Link href="/coach" className="text-sm text-muted hover:text-fg">IT coach</Link>
       <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="h1">{p.job.title}</h1>
-          <p className="mt-1.5 text-[15px] text-slate">{[p.job.company, p.job.location, jobType(p.job.job_type), pay(p.job)].filter(Boolean).join(", ")}</p>
+          <p className="mt-1.5 text-[15px] text-muted">{[p.job.company, p.job.location, jobType(p.job.job_type), pay(p.job)].filter(Boolean).join(", ")}</p>
         </div>
         <Status status={p.status} />
       </div>
@@ -55,15 +55,15 @@ export default function PackPage() {
         <button className="btn-ghost" onClick={() => act.mutate("rebuild")}>Rebuild</button>
         {p.status !== "dismissed" && <button className="btn-ghost" onClick={() => act.mutate("dismiss")}>Not for me</button>}
       </div>
-      {p.error && <p className="mt-4 text-sm text-hold">{p.error}</p>}
-      {p.status === "drafting" && <p className="mt-4 text-sm text-slate">Preparing: evaluating fit, writing, reviewing. This takes a minute or two.</p>}
+      {p.error && <p className="mt-4 text-sm text-bad">{p.error}</p>}
+      {p.status === "drafting" && <p className="mt-4 text-sm text-muted">Preparing: evaluating fit, writing, reviewing. This takes a minute or two.</p>}
 
       {fit.summary && (
         <Section title={`${(fit.verdict ?? "").replace(/^./, (c: string) => c.toUpperCase())} fit`}>
           <p className="leading-relaxed">{fit.summary}</p>
-          {fit.level_strategy && <p className="mt-3 text-sm leading-relaxed text-slate">{fit.level_strategy}</p>}
+          {fit.level_strategy && <p className="mt-3 text-sm leading-relaxed text-muted">{fit.level_strategy}</p>}
           {fit.legitimacy?.risk && fit.legitimacy.risk !== "low" && (
-            <p className="mt-3 text-sm text-hold">Check this ad is real ({fit.legitimacy.risk} risk): {(fit.legitimacy.signals ?? []).join("; ")}</p>
+            <p className="mt-3 text-sm text-bad">Check this ad is real ({fit.legitimacy.risk} risk): {(fit.legitimacy.signals ?? []).join("; ")}</p>
           )}
         </Section>
       )}
@@ -75,15 +75,15 @@ export default function PackPage() {
               <li key={i} className="row items-start">
                 <span className={`w-16 shrink-0 text-sm font-medium capitalize ${MATCH[r.match] ?? ""}`}>{r.match}</span>
                 <div className="min-w-0 flex-1 text-sm">
-                  <p className="font-medium">{r.requirement}{r.importance === "nice" && <span className="font-normal text-slate"> (nice to have)</span>}</p>
-                  {r.evidence && <p className="mt-0.5 text-slate">{r.evidence}</p>}
+                  <p className="font-medium">{r.requirement}{r.importance === "nice" && <span className="font-normal text-muted"> (nice to have)</span>}</p>
+                  {r.evidence && <p className="mt-0.5 text-muted">{r.evidence}</p>}
                 </div>
               </li>
             ))}
           </ul>
           {fit.gaps?.length > 0 && (
             <div className="mt-4 text-sm"><p className="font-medium">Gaps to handle honestly</p>
-              <ul className="mt-1 list-disc space-y-1 pl-5 text-slate">{fit.gaps.map((g: string) => <li key={g}>{g}</li>)}</ul></div>
+              <ul className="mt-1 list-disc space-y-1 pl-5 text-muted">{fit.gaps.map((g: string) => <li key={g}>{g}</li>)}</ul></div>
           )}
         </Section>
       )}
@@ -91,13 +91,13 @@ export default function PackPage() {
       <Section title="Checks on your documents">
         <ul className="panel text-sm">
           <li className="row"><span className="w-40 shrink-0 font-medium">Reviewer</span>
-            <span className="text-slate">{(review.first_pass ?? []).length ? `${review.first_pass.length} ${review.first_pass.length === 1 ? "issue" : "issues"} found and rewritten` : "No issues found"}</span></li>
+            <span className="text-muted">{(review.first_pass ?? []).length ? `${review.first_pass.length} ${review.first_pass.length === 1 ? "issue" : "issues"} found and rewritten` : "No issues found"}</span></li>
           <li className="row"><span className="w-40 shrink-0 font-medium">Copied from the ad</span>
-            <span className="text-slate">{[...(echo.resume ?? []), ...(echo.letter ?? [])].length ? [...(echo.resume ?? []), ...(echo.letter ?? [])].map((x: string) => `"${x}"`).join(", ") : "None"}</span></li>
+            <span className="text-muted">{[...(echo.resume ?? []), ...(echo.letter ?? [])].length ? [...(echo.resume ?? []), ...(echo.letter ?? [])].map((x: string) => `"${x}"`).join(", ") : "None"}</span></li>
           <li className="row"><span className="w-40 shrink-0 font-medium">Applicant-tracking read</span>
-            <span className="text-slate">{ats.ok ? "Reads cleanly" : (ats.problems ?? []).join(", ") || "Not checked"}{ats.keyword_coverage !== undefined && `, ${Math.round(ats.keyword_coverage * 100)}% of key terms`}</span></li>
+            <span className="text-muted">{ats.ok ? "Reads cleanly" : (ats.problems ?? []).join(", ") || "Not checked"}{ats.keyword_coverage !== undefined && `, ${Math.round(ats.keyword_coverage * 100)}% of key terms`}</span></li>
           {ats.keywords_missing?.length > 0 && <li className="row"><span className="w-40 shrink-0 font-medium">Key terms not used</span>
-            <span className="text-slate">{ats.keywords_missing.join(", ")} (left out because your profile doesn't show them)</span></li>}
+            <span className="text-muted">{ats.keywords_missing.join(", ")} (left out because your profile doesn't show them)</span></li>}
         </ul>
       </Section>
 
@@ -111,7 +111,7 @@ export default function PackPage() {
         <Section title="Ask for a referral" note="Search LinkedIn, then send the note with your connection request">
           <ul className="panel">
             {p.referral.searches.map((s: any) => (
-              <li key={s.url} className="row"><a className="flex-1 text-sm font-medium hover:underline" href={s.url} target="_blank" rel="noreferrer noopener">{s.label}</a><ExternalLink size={14} className="text-slate" /></li>
+              <li key={s.url} className="row"><a className="flex-1 text-sm font-medium hover:underline" href={s.url} target="_blank" rel="noreferrer noopener">{s.label}</a><ExternalLink size={14} className="text-muted" /></li>
             ))}
           </ul>
           {p.referral.note && (
@@ -132,7 +132,7 @@ export default function PackPage() {
         <Section title="Email to the employer" note="Address taken from the job ad. Nothing is sent until you approve it in Outreach.">
           {emails.map((o) => (
             <div key={o.id} className="panel px-5 py-4">
-              <p className="text-sm text-slate">To {o.target}: <span className="text-ink">{o.subject}</span></p>
+              <p className="text-sm text-muted">To {o.target}: <span className="text-fg">{o.subject}</span></p>
               <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed">{o.body}</p>
               <div className="mt-3 flex items-center gap-3"><Status status={o.status} /><Link href="/outreach" className="text-sm underline">Review in Outreach</Link></div>
             </div>
@@ -143,9 +143,9 @@ export default function PackPage() {
       {fit.stories?.length > 0 && (
         <Section title="Stories to have ready" action={<button className="btn-quiet" onClick={() => prep.mutate()}>Prepare for interview</button>}>
           <ul className="panel">{fit.stories.map((s: any, i: number) => (
-            <li key={i} className="row items-start text-sm"><span className="w-40 shrink-0 font-medium">{s.theme}</span><span className="text-slate">{s.story}</span></li>
+            <li key={i} className="row items-start text-sm"><span className="w-40 shrink-0 font-medium">{s.theme}</span><span className="text-muted">{s.story}</span></li>
           ))}</ul>
-          <p className="mt-2 text-sm text-slate"><Link className="underline" href={`/inbox/prep/${p.job.id}`}>Open interview prep</Link> once it's ready.</p>
+          <p className="mt-2 text-sm text-muted"><Link className="underline" href={`/inbox/prep/${p.job.id}`}>Open interview prep</Link> once it's ready.</p>
         </Section>
       )}
     </div>

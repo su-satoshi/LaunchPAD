@@ -19,7 +19,7 @@ function Answers({ item, onDone }: { item: QueueItem; onDone: () => void }) {
   });
   return (
     <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
-      <p className="text-sm text-slate">Your answers are saved, so LaunchPAD won't ask again.</p>
+      <p className="text-sm text-muted">Your answers are saved, so LaunchPAD won't ask again.</p>
       {item.unanswered.map((u) => (
         <label key={u.label} className="block">
           <span className="text-sm font-medium">{u.label}</span>
@@ -52,20 +52,20 @@ function ItemRow({ q, open, onToggle }: { q: QueueItem; open: boolean; onToggle:
   const j = q.job;
   return (
     <li className="border-b border-line last:border-b-0">
-      <button className="flex w-full items-center gap-4 px-5 py-3.5 text-left hover:bg-paper/60" onClick={onToggle} aria-expanded={open}>
-        <span className="w-14 shrink-0 text-sm tabular-nums text-slate">{q.status === "planned" ? time(q.planned_for) : day(q.planned_for)}</span>
+      <button className="flex w-full items-center gap-4 px-5 py-3.5 text-left hover:bg-raised" onClick={onToggle} aria-expanded={open}>
+        <span className="w-14 shrink-0 text-sm tabular-nums text-muted">{q.status === "planned" ? time(q.planned_for) : day(q.planned_for)}</span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{j.title}</span>
-          <span className="block truncate text-sm text-slate">
+          <span className="block truncate text-sm text-muted">
             {[j.company, j.location, jobType(j.job_type), pay(j)].filter(Boolean).join(", ")}
           </span>
         </span>
         <Status status={q.status} />
       </button>
       {open && (
-        <div className="border-t border-line bg-paper/50 px-5 py-4 sm:pl-[92px]">
+        <div className="border-t border-line bg-raised/60 px-5 py-4 sm:pl-[92px]">
           {q.message && <p className="text-sm">{q.message}</p>}
-          {j.reasons.length > 0 && <p className="mt-1 text-sm text-slate">Why it fits: {j.reasons.join("; ")}</p>}
+          {j.reasons.length > 0 && <p className="mt-1 text-sm text-muted">Why it fits: {j.reasons.join("; ")}</p>}
           <div className="mt-3 flex flex-wrap gap-2">
             {j.apply_url && <a className="btn-quiet" href={j.apply_url} target="_blank" rel="noreferrer noopener"><ExternalLink size={14} />Job ad</a>}
             {q.has_screenshot && <a className="btn-quiet" href={`/api/files/screenshot/${q.id}`} target="_blank" rel="noreferrer"><ImageIcon size={14} />Screenshot</a>}
@@ -79,7 +79,7 @@ function ItemRow({ q, open, onToggle }: { q: QueueItem; open: boolean; onToggle:
             {!["applied", "skipped"].includes(q.status) && <button className="btn-ghost" onClick={() => act.mutate("skip")}>Skip</button>}
           </div>
           {q.status === "needs_you" && q.unanswered.length > 0 && <Answers item={q} onDone={refresh} />}
-          {q.filled.length > 0 && <p className="mt-3 text-xs text-slate">Filled: {q.filled.join(", ")}</p>}
+          {q.filled.length > 0 && <p className="mt-3 text-xs text-muted">Filled: {q.filled.join(", ")}</p>}
         </div>
       )}
     </li>

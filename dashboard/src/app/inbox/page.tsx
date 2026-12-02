@@ -39,9 +39,9 @@ export default function InboxPage() {
             <li key={i.id} className="row items-start">
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{LABEL[i.suggestion] ?? i.suggestion}: {i.company || i.sender}</p>
-                <p className="truncate text-sm text-slate">{i.subject}</p>
-                <p className="mt-1 line-clamp-2 text-sm text-slate">{i.snippet}</p>
-                {!i.job_id && <p className="mt-1 text-sm text-hold">Couldn't match this to an application.</p>}
+                <p className="truncate text-sm text-muted">{i.subject}</p>
+                <p className="mt-1 line-clamp-2 text-sm text-muted">{i.snippet}</p>
+                {!i.job_id && <p className="mt-1 text-sm text-bad">Couldn't match this to an application.</p>}
               </div>
               <div className="flex shrink-0 gap-2">
                 {i.job_id && <button className="btn-primary" onClick={() => act.mutate([i.id, "accept"])}>Accept</button>}
@@ -55,7 +55,7 @@ export default function InboxPage() {
         {!reminders?.length ? <Empty>No reminders.</Empty> : (
           <ul className="panel">{reminders.map((r) => (
             <li key={r.id} className="row">
-              <span className="w-24 shrink-0 text-sm text-slate">{day(r.due_at)} {time(r.due_at)}</span>
+              <span className="w-24 shrink-0 text-sm text-muted">{day(r.due_at)} {time(r.due_at)}</span>
               <span className="flex-1 text-sm">{r.note}</span>
               <button className="btn-ghost" onClick={() => done.mutate(r.id)}>Done</button>
             </li>))}
@@ -67,7 +67,7 @@ export default function InboxPage() {
           <ul className="panel">{preps.map((p) => (
             <li key={p.id} className="row">
               <div className="min-w-0 flex-1"><Link href={`/inbox/prep/${p.job.id}`} className="font-medium hover:underline">{p.job.title}</Link>
-                <p className="truncate text-sm text-slate">{p.job.company}</p></div>
+                <p className="truncate text-sm text-muted">{p.job.company}</p></div>
             </li>))}
           </ul>
         )}
@@ -75,7 +75,7 @@ export default function InboxPage() {
       {other.length > 0 && (
         <Section title="Recent job emails">
           <ul className="panel">{other.map((i) => (
-            <li key={i.id} className="row"><span className="min-w-0 flex-1 truncate text-sm">{i.subject}</span><span className="text-sm capitalize text-slate">{i.category}</span><Status status={i.status} /></li>))}
+            <li key={i.id} className="row"><span className="min-w-0 flex-1 truncate text-sm">{i.subject}</span><span className="text-sm capitalize text-muted">{i.category}</span><Status status={i.status} /></li>))}
           </ul>
         </Section>
       )}

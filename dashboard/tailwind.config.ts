@@ -1,24 +1,28 @@
 import type { Config } from "tailwindcss";
 
+// Sapphire Solar: deep sapphire ground, solar amber for action, sky blue for progress.
 const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        paper: "#F5F7FA",
-        ink: "#16213A",
-        slate: "#5D667A",
-        line: "#DFE3EA",
-        runway: "#F2B705",
-        go: "#1E9E6A",
-        hold: "#C24E1C",
-        board: "#101A30",
+        ground: "#0A1024",
+        surface: "#111A35",
+        raised: "#17223F",
+        line: "#22304F",
+        fg: "#EAF0FF",
+        muted: "#93A1C4",
+        solar: "#FFB547",
+        onsolar: "#1A1300",
+        sky: "#6FB2FF",
+        ok: "#4FD8A0",
+        bad: "#FF7A6B",
       },
       fontFamily: {
         sans: ['"Instrument Sans Variable"', '"Instrument Sans"', "system-ui", "sans-serif"],
-        board: ['"Barlow Condensed"', '"Arial Narrow"', "sans-serif"],
+        display: ['"Bricolage Grotesque Variable"', '"Instrument Sans Variable"', "sans-serif"],
       },
-      maxWidth: { page: "1120px" },
+      maxWidth: { page: "1240px" },
     },
   },
   plugins: [],
