@@ -11,7 +11,7 @@ function Step({ n, done, title, children }: { n: number; done: boolean; title: s
   return (
     <li className="grid grid-cols-[40px_1fr] gap-4 border-b border-line py-6 last:border-0">
       <span className={clsx("flex h-9 w-9 items-center justify-center rounded-full text-sm font-semibold",
-        done ? "bg-ok text-oncitrine" : "bg-surface text-fg shadow-[0_0_0_1px_#33294A]")}>
+        done ? "bg-ok text-onink" : "bg-surface text-fg shadow-[0_0_0_1px_#ECE3D0]")}>
         {done ? <Check size={16} /> : n}
       </span>
       <div>

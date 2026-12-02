@@ -16,15 +16,15 @@ function pos(iso: string) {
 }
 
 const STYLE: Record<string, string> = {
-  applied: "bg-ok shadow-[0_0_0_3px_#1B1526]",
-  running: "boarding h-4 w-4 bg-citrine",
-  needs_you: "bg-citrine shadow-[0_0_0_3px_#1B1526] ring-2 ring-citrine/40",
-  failed: "bg-bad shadow-[0_0_0_3px_#1B1526]",
-  planned: "border-2 border-blush bg-surface",
+  applied: "bg-ok shadow-[0_0_0_3px_#fff]",
+  running: "boarding h-4 w-4 bg-plum",
+  needs_you: "bg-cocoa shadow-[0_0_0_3px_#fff]",
+  failed: "bg-bad shadow-[0_0_0_3px_#fff]",
+  planned: "border-2 border-skyink/60 bg-sky",
   filled_dry_run: "border-2 border-ok bg-surface",
 };
 const LEGEND = [
-  ["Sent", "bg-ok"], ["Applying", "bg-citrine"], ["Filled (test)", "border-2 border-ok"], ["Scheduled", "border-2 border-blush"],
+  ["Sent", "bg-ok"], ["Applying", "bg-plum"], ["Waiting for you", "bg-cocoa"], ["Filled (test)", "border-2 border-ok"], ["Scheduled", "border-2 border-skyink/60 bg-sky"],
 ] as const;
 
 export default function LaunchWindow({ items, target }: { items: QueueItem[]; target: number }) {
@@ -41,16 +41,17 @@ export default function LaunchWindow({ items, target }: { items: QueueItem[]; ta
   const hours = Array.from({ length: (END - START) / 2 + 1 }, (_, i) => START + i * 2);
 
   return (
-    <section className="panel p-6" aria-labelledby="lw-title">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-baseline gap-3">
-          <h2 id="lw-title" className="h2">Today's applications</h2>
-          <span className="text-sm text-muted">{items.length} of {target} planned</span>
+    <section aria-labelledby="lw-title">
+      <div className="band mb-3">
+        <div>
+          <h2 id="lw-title" className="text-[15px] font-semibold">Today's applications</h2>
+          <p className="mt-0.5 text-[13px] text-muted">{items.length} of {target} planned, spread from 8am to 8pm.</p>
         </div>
-        <ul className="flex flex-wrap gap-4 text-xs text-muted">
+      </div>
+      <div className="panel p-6">
+        <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted">
           {LEGEND.map(([l, c]) => <li key={l} className="flex items-center gap-1.5"><span className={clsx("h-2.5 w-2.5 rounded-full", c)} />{l}</li>)}
         </ul>
-      </div>
 
       {items.length === 0 ? (
         <p className="mt-6 text-[15px] text-muted">Nothing planned yet. Applications show up here after LaunchPAD finds jobs that match.</p>
@@ -58,10 +59,10 @@ export default function LaunchWindow({ items, target }: { items: QueueItem[]; ta
         <>
           <div className="relative mt-7 h-20">
             <div className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded bg-line" />
-            {now !== null && <div className="absolute left-0 top-1/2 h-0.5 -translate-y-1/2 rounded bg-blush" style={{ width: `${now}%` }} />}
+            {now !== null && <div className="absolute left-0 top-1/2 h-0.5 -translate-y-1/2 rounded bg-lilac" style={{ width: `${now}%` }} />}
             {now !== null && now > 0 && now < 100 && (
-              <div className="absolute bottom-1 top-1 w-0.5 -translate-x-1/2 bg-citrine shadow-[0_0_14px_#E9D24C]" style={{ left: `${now}%` }} aria-hidden="true">
-                <span className="absolute -top-5 left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] font-semibold text-citrine">Now</span>
+              <div className="absolute bottom-1 top-1 w-0.5 -translate-x-1/2 bg-plum" style={{ left: `${now}%` }} aria-hidden="true">
+                <span className="absolute -top-5 left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] font-semibold text-plum">Now</span>
               </div>
             )}
             {items.map((q) => (
@@ -77,12 +78,13 @@ export default function LaunchWindow({ items, target }: { items: QueueItem[]; ta
           </div>
           {label && (
             <p className="mt-4 text-sm">
-              <span className="font-semibold text-citrine">{current ? "Applying now" : `Next at ${time(label.planned_for)}`}</span>
+              <span className="font-semibold text-plum">{current ? "Applying now" : `Next at ${time(label.planned_for)}`}</span>
               <span className="text-muted">: {label.job.title}, {label.job.company}</span>
             </p>
           )}
         </>
       )}
+      </div>
     </section>
   );
 }

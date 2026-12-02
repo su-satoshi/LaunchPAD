@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { Empty, Loading, PageHead, Status, Tabs } from "@/components/ui";
+import { Chip, Empty, Loading, PageHead, Status, Tabs } from "@/components/ui";
+import { CompanyMark, JobMeta } from "@/components/JobRow";
 import { api, type Pack } from "@/lib/api";
 import { ago, jobType, pay } from "@/lib/format";
 
@@ -32,19 +33,23 @@ export default function CoachPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {data.map((p) => (
-            <Link key={p.id} href={`/coach/${p.id}`} className="panel block p-5 transition-colors hover:border-muted/40">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h3 className="truncate font-semibold">{p.job.title}</h3>
-                  <p className="truncate text-sm text-muted">{[p.job.company, p.job.location].filter(Boolean).join(", ")}</p>
+            <Link key={p.id} href={`/coach/${p.id}`} className="panel block p-5 transition-colors hover:border-[#D8CCB4]">
+              <div className="flex items-start gap-3.5">
+                <CompanyMark name={p.job.company} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start justify-between gap-3">
+                    <h3 className="truncate font-semibold">{p.job.title}</h3>
+                    <Status status={p.status} />
+                  </div>
+                  <JobMeta job={p.job} />
                 </div>
-                <Status status={p.status} />
               </div>
               {p.summary && <p className="mt-3 line-clamp-3 text-sm leading-relaxed">{p.summary}</p>}
               {p.error && <p className="mt-3 text-sm text-bad">{p.error}</p>}
-              <p className="mt-3 text-sm text-muted">
-                {[p.verdict && `${p.verdict} fit`, jobType(p.job.job_type), pay(p.job), ago(p.created_at)].filter(Boolean).join(", ")}
-              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px] text-muted">
+                {p.verdict && <Chip tone={({ strong: "go", good: "wait", moderate: "runway" } as const)[p.verdict as "strong"] ?? "idle"}>{p.verdict[0].toUpperCase() + p.verdict.slice(1)} fit</Chip>}
+                <span>{[jobType(p.job.job_type), pay(p.job), ago(p.created_at)].filter(Boolean).join(", ")}</span>
+              </div>
             </Link>
           ))}
         </div>

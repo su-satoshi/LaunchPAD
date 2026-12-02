@@ -25,31 +25,48 @@ const STATUS: Record<string, { label: string; tone: "go" | "hold" | "wait" | "id
 };
 
 const TONE = {
-  go: "bg-ok",
-  hold: "bg-bad",
-  wait: "bg-muted/60",
-  idle: "bg-line",
-  runway: "bg-citrine",
+  go: "border-[#BFD9C8] bg-[#EAF4EE] text-ok",
+  hold: "border-[#E2C9C9] bg-[#F6ECEC] text-cocoaink",
+  wait: "border-[#C9DCEC] bg-[#EAF2F9] text-skyink",
+  idle: "border-line bg-raised text-muted",
+  runway: "border-[#D9CFE6] bg-[#F1EDF6] text-plum",
 };
 
 export function Status({ status }: { status: string }) {
   const s = STATUS[status] ?? { label: status.replace(/_/g, " "), tone: "idle" as const };
+  return <span className={clsx("chip", TONE[s.tone])}>{s.label}</span>;
+}
+
+export function Chip({ tone = "idle", children }: { tone?: keyof typeof TONE; children: ReactNode }) {
+  return <span className={clsx("chip", TONE[tone])}>{children}</span>;
+}
+
+// AutoApplier-style page header: title with an optional chip, one line of description,
+// actions underneath, and an optional summary card on the right.
+export function PageHead({ title, chip, children, action, aside }: {
+  title: string; chip?: ReactNode; children?: ReactNode; action?: ReactNode; aside?: ReactNode;
+}) {
   return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm text-muted">
-      <span className={clsx("h-2 w-2 rounded-full", TONE[s.tone])} />
-      {s.label}
-    </span>
+    <div className="mb-8 flex flex-wrap items-start justify-between gap-6">
+      <div className="min-w-0 max-w-2xl flex-1 basis-[440px]">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="h1">{title}</h1>
+          {chip}
+        </div>
+        {children && <p className="mt-2 text-[15px] leading-relaxed text-muted">{children}</p>}
+        {action && <div className="mt-5 flex flex-wrap items-center gap-2.5">{action}</div>}
+      </div>
+      {aside}
+    </div>
   );
 }
 
-export function PageHead({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+export function Stat({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) {
   return (
-    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-      <div className="max-w-2xl">
-        <h1 className="h1">{title}</h1>
-        {children && <p className="mt-2 text-[15px] leading-relaxed text-muted">{children}</p>}
-      </div>
-      {action}
+    <div className="panel min-w-[210px] px-5 py-4">
+      <p className="text-xs font-medium text-muted">{label}</p>
+      <p className="mt-1 font-display text-[32px] font-semibold leading-none tracking-tight">{value}</p>
+      {note && <p className="mt-2 text-xs text-muted">{note}</p>}
     </div>
   );
 }
@@ -58,11 +75,11 @@ export function Section({ title, note, action, children, className }: {
   title: string; note?: ReactNode; action?: ReactNode; children: ReactNode; className?: string;
 }) {
   return (
-    <section className={clsx("mt-10", className)}>
-      <div className="mb-3 flex items-baseline justify-between gap-4">
-        <div>
-          <h2 className="h2">{title}</h2>
-          {note && <p className="mt-0.5 text-sm text-muted">{note}</p>}
+    <section className={clsx("mt-8", className)}>
+      <div className="band mb-3">
+        <div className="min-w-0">
+          <h2 className="text-[15px] font-semibold">{title}</h2>
+          {note && <p className="mt-0.5 text-[13px] text-muted">{note}</p>}
         </div>
         {action}
       </div>
@@ -84,13 +101,13 @@ export function Tabs<T extends string>({ value, onChange, tabs }: {
   value: T; onChange: (v: T) => void; tabs: { value: T; label: string; count?: number }[];
 }) {
   return (
-    <div className="mb-5 flex flex-wrap gap-1 border-b border-line" role="tablist">
+    <div className="mb-5 flex overflow-x-auto rounded-xl border border-line bg-raised p-1 shadow-card" role="tablist">
       {tabs.map((t) => (
         <button key={t.value} role="tab" aria-selected={value === t.value} onClick={() => onChange(t.value)}
-          className={clsx("-mb-px border-b-2 px-3 pb-2.5 pt-1 text-sm transition-colors",
-            value === t.value ? "border-citrine font-medium text-fg" : "border-transparent text-muted hover:text-fg")}>
+          className={clsx("min-w-fit flex-1 whitespace-nowrap rounded-lg px-4 py-2 text-sm transition-colors",
+            value === t.value ? "bg-surface font-medium text-fg shadow-card" : "text-muted hover:text-fg")}>
           {t.label}
-          {t.count !== undefined && <span className="ml-1.5 text-muted">{t.count}</span>}
+          {t.count !== undefined && <span className="ml-1">({t.count})</span>}
         </button>
       ))}
     </div>
@@ -108,5 +125,5 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 }
 
 export function Loading() {
-  return <div className="py-10 text-sm text-muted">Loading…</div>;
+  return <div className="py-10 text-sm text-muted">Loading...</div>;
 }

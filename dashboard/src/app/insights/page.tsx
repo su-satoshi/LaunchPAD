@@ -17,7 +17,7 @@ function FunnelBars({ title, f }: { title: string; f: Funnel }) {
         {steps.map(([k, v]) => (
           <li key={k} className="grid grid-cols-[130px_1fr_48px] items-center gap-3 text-sm">
             <span className="text-muted">{k}</span>
-            <span className="h-2.5 rounded-full bg-raised"><span className="block h-2.5 rounded-full bg-blush" style={{ width: `${Math.max(1.5, (v / max) * 100)}%` }} /></span>
+            <span className="h-2.5 rounded-full bg-raised"><span className="block h-2.5 rounded-full bg-sky" style={{ width: `${Math.max(1.5, (v / max) * 100)}%` }} /></span>
             <span className="text-right tabular-nums">{v}</span>
           </li>
         ))}
@@ -90,7 +90,7 @@ export default function InsightsPage() {
       <Section title="AI cost this month" note={`$${data.cost.month_usd.toFixed(2)} of your $${data.cost.budget_usd.toFixed(0)} cap. AI work pauses at the cap and your phone gets an alert at 80%.`}>
         {!data.cost.by_task.length ? <Empty>No AI calls yet this month.</Empty> : (
           <ul className="panel">{data.cost.by_task.map((c: any) => (
-            <li key={c.task} className="row text-sm"><span className="flex-1">{c.task.replace(/_/g, " ")}</span><span className="text-muted">{c.calls} calls</span>
+            <li key={c.task} className="row text-sm"><span className="flex-1">{c.task.replace(/_/g, " ")}</span><span className="text-muted">{c.calls} call{c.calls === 1 ? "" : "s"}</span>
               <span className="w-20 text-right tabular-nums">${c.usd.toFixed(3)}</span></li>))}</ul>
         )}
       </Section>
