@@ -56,21 +56,19 @@ ads first and never pads the day with weak matches.
 - **Cost control.** Haiku for bulk work, Sonnet for writing, Opus only to build your
   profile. A monthly spending cap (default $40) pauses AI work, with a phone alert at 80%.
 
-## Setup (once, about 15 minutes)
+## Setup (about five minutes)
 
 1. Install Google Chrome (and [Homebrew](https://brew.sh) if you don't have it).
-2. Double-click **Install LaunchPAD.command**. It installs everything, asks for your Anthropic API
-   key (typed into Terminal, saved only to `.env`) and builds the website.
-3. Double-click **Start LaunchPAD.command**. When it's ready, http://localhost:3000 opens in your
-   browser. Keep that Terminal window open while you use it; close it to stop. Nothing runs in the
-   background. In Settings > Profile, upload your resume and press **Optimise and start**.
-4. Settings > Connections: connect Gmail and phone alerts, and sign in once to LinkedIn, Seek,
-   Indeed, Reddit and X in the LaunchPAD Chrome window.
+2. Double-click **Start LaunchPAD.command**. The first time, it installs everything it needs (a few
+   minutes), then opens LaunchPAD in your browser. Keep that Terminal window open while you use it;
+   close it to stop. Nothing runs in the background.
+3. The **Set up** page walks you through five steps: your Anthropic API key, your resume, the usual
+   application questions, Gmail (optional, with a Google app password) and your first search.
+   The API key and app password are kept in your Mac's Keychain, never in a file or a log.
 
-After an update, LaunchPAD rebuilds its website by itself on the next start.
-To stop LaunchPAD, close the Terminal window that Start LaunchPAD opened.
+After an update, double-click Start again: it updates and rebuilds by itself.
 
-**Gmail:** Google Cloud Console → new project → enable the Gmail API → OAuth consent
+**Gmail, advanced (instead of an app password):** Google Cloud Console → new project → enable the Gmail API → OAuth consent
 screen (External; publish it to *In production* so sign-in doesn't expire weekly) →
 Credentials → OAuth client ID (Desktop app) → download it as `gmail_credentials.json`
 into this folder → Settings, Connections, Connect Gmail.

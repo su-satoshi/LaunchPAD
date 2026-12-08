@@ -48,6 +48,8 @@ class Settings(BaseSettings):
     gmail_credentials_path: Path = Path("./gmail_credentials.json")
     gmail_token_path: Path | None = None        # default: data_dir/gmail_token.json
     gmail_from_address: str = ""
+    gmail_address: str = ""                     # simple setup: your Gmail address ...
+    gmail_app_password: str = ""                # ... and a Google app password (IMAP + SMTP)
     max_cold_emails_per_day: int = 10
 
     # ── alerts ───────────────────────────────────────────────────────────────
@@ -106,4 +108,13 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    s = Settings()
+    from launchpad.security.envfile import PATTERNS
+    if s.anthropic_api_key and not PATTERNS["ANTHROPIC_API_KEY"].fullmatch(s.anthropic_api_key):
+        s.anthropic_api_key = ""            # the old "sk-ant-..." placeholder
+    # secrets kept in the macOS Keychain take over when .env has none
+    if not s.anthropic_api_key or not s.gmail_app_password:
+        from launchpad.security import secrets
+        s.anthropic_api_key = s.anthropic_api_key or secrets.get("ANTHROPIC_API_KEY")
+        s.gmail_app_password = s.gmail_app_password or secrets.get("GMAIL_APP_PASSWORD")
+    return s

@@ -47,6 +47,8 @@ def _db():
 
 def _log():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    from launchpad.security.secrets import install_log_redaction
+    install_log_redaction()
 
 
 def _ok(flag: bool) -> str:

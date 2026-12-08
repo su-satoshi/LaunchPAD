@@ -1,5 +1,7 @@
 "use client";
+import { useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import clsx from "clsx";
@@ -26,7 +28,18 @@ function Card({ title, href, children, className }: { title: string; href?: stri
   );
 }
 
+function useFirstRun() {
+  const router = useRouter();
+  const { data } = useQuery({ queryKey: ["setup"], queryFn: () => api.get<{ anthropic_key: boolean; profile_ready: boolean }>("/settings/setup") });
+  useEffect(() => {
+    if (!data || data.anthropic_key || data.profile_ready) return;
+    try { if (sessionStorage.getItem("lp-setup-shown")) return; sessionStorage.setItem("lp-setup-shown", "1"); } catch { /* storage off */ }
+    router.replace("/start");
+  }, [data, router]);
+}
+
 export default function DashboardPage() {
+  useFirstRun();
   const qc = useQueryClient();
   const { lanes, set } = useLanes();
   const { data: d, isLoading } = useQuery({ queryKey: ["dashboard"], queryFn: () => api.get<Dashboard>("/dashboard"), refetchInterval: 30_000 });

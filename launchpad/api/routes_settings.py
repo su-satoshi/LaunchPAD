@@ -354,3 +354,96 @@ def set_runner_mode(body: dict, db: Session = Depends(get_db)):
 def test_alert():
     from launchpad.notify import notify
     return {"sent": notify("LaunchPAD", "Test alert - phone notifications work.")}
+
+
+# ── easy setup: API key and Gmail from the website ──────────────────────────
+# Secrets go to the macOS Keychain (see security/secrets.py). They are never sent back:
+# the website only learns whether each one is set.
+
+def _refresh_secrets() -> None:
+    from launchpad.ai.client import set_client
+    get_settings.cache_clear()
+    set_client(None)
+
+
+@router.get("/setup")
+def setup_state(db: Session = Depends(get_db)):
+    from launchpad.coach.profile import is_ready, master
+    from launchpad.inbox import mailbox
+    s = get_settings()
+    m = master(db)
+    answers = sum(1 for v in (m.get("answers") or {}).values() if v)
+    return {"anthropic_key": bool(s.anthropic_api_key),
+            "email": {"connected": mailbox.configured() or s.token_path.exists(),
+                      "mode": "google" if s.token_path.exists() else "app_password" if mailbox.configured() else None,
+                      "address": s.gmail_address if mailbox.configured() else ""},
+            "profile_ready": is_ready(m), "answers": answers, "secure_store": _store_name()}
+
+
+def _store_name() -> str:
+    import sys
+    return "Keychain" if sys.platform == "darwin" else ".env (readable only by you)"
+
+
+@router.put("/anthropic-key")
+def set_anthropic_key(body: dict):
+    """Check the key with Anthropic (a free call that lists models), then save it."""
+    import anthropic
+
+    from launchpad.security import secrets
+    key = str(body.get("key") or "").strip()
+    if not secrets.PATTERNS["ANTHROPIC_API_KEY"].fullmatch(key):
+        raise HTTPException(422, "That doesn't look like an Anthropic API key. It starts with sk-ant-.")
+    try:
+        anthropic.Anthropic(api_key=key, timeout=15.0, max_retries=1).models.list(limit=1)
+    except anthropic.AuthenticationError as e:
+        raise HTTPException(422, "Anthropic didn't accept this key. Create a new one under API keys in the Console.") from e
+    except anthropic.PermissionDeniedError as e:
+        raise HTTPException(422, "This key can't use the API. Check your Console plan and billing.") from e
+    except anthropic.APIError as e:
+        raise HTTPException(503, "Couldn't reach Anthropic to check the key. Nothing was saved; try again.") from e
+    where = secrets.put("ANTHROPIC_API_KEY", key)
+    del key
+    _refresh_secrets()
+    return {"saved": True, "where": _store_name() if where == "keychain" else ".env"}
+
+
+@router.delete("/anthropic-key")
+def remove_anthropic_key():
+    from launchpad.security import secrets
+    secrets.put("ANTHROPIC_API_KEY", "")
+    _refresh_secrets()
+    return {"saved": False}
+
+
+@router.put("/email")
+def set_email(body: dict):
+    """Connect Gmail with an app password: test the sign-in, then save."""
+    from launchpad.inbox import mailbox
+    from launchpad.security import secrets
+    from launchpad.security.envfile import set_env
+    address = str(body.get("address") or "").strip().lower()
+    password = "".join(str(body.get("app_password") or "").split()).lower()
+    if not secrets.PATTERNS["GMAIL_ADDRESS"].fullmatch(address):
+        raise HTTPException(422, "Enter your Gmail address.")
+    if not secrets.PATTERNS["GMAIL_APP_PASSWORD"].fullmatch(password):
+        raise HTTPException(422, "An app password is 16 letters (Google shows it in four groups of four).")
+    try:
+        mailbox.test_login(address, password)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    secrets.put("GMAIL_APP_PASSWORD", password)
+    set_env({"GMAIL_ADDRESS": address})
+    del password
+    _refresh_secrets()
+    return {"connected": True, "address": address}
+
+
+@router.delete("/email")
+def remove_email():
+    from launchpad.security import secrets
+    from launchpad.security.envfile import set_env
+    secrets.put("GMAIL_APP_PASSWORD", "")
+    set_env({"GMAIL_ADDRESS": ""})
+    _refresh_secrets()
+    return {"connected": False}

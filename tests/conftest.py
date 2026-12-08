@@ -8,7 +8,7 @@ import pytest
 
 _TMP = Path(tempfile.mkdtemp(prefix="launchpad-tests-"))
 os.environ.update({
-    "DATA_DIR": str(_TMP), "SCHEDULER_ENABLED": "false", "ANTHROPIC_API_KEY": "test-key-not-real",
+    "DATA_DIR": str(_TMP), "SCHEDULER_ENABLED": "false", "ANTHROPIC_API_KEY": "sk-ant-test-key-not-real-0000000",
     "ALLOWED_HOSTS": "localhost,127.0.0.1,testserver", "NTFY_URL": "", "AI_MONTHLY_BUDGET_USD": "5",
     "AI_USE_BATCH": "false", "RUNNER_HEADLESS": "true",
 })

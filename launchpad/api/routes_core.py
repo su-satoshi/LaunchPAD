@@ -214,11 +214,11 @@ def checklist(db: Session = Depends(get_db)):
     searched = db.scalar(select(func.count()).select_from(Directory).where(Directory.last_run_at.is_not(None))) or 0
     from launchpad.runner.worker import runner_mode
     items = [
-        {"key": "profile", "label": "Add your details or upload your resume", "href": "/settings?tab=profile",
+        {"key": "profile", "label": "Add your details or upload your resume", "href": "/start",
          "done": is_ready(master(db))},
-        {"key": "ai", "label": "Add your Anthropic API key (installer)", "href": "/settings?tab=connections",
+        {"key": "ai", "label": "Add your Anthropic API key", "href": "/start",
          "done": bool(s.anthropic_api_key)},
-        {"key": "gmail", "label": "Connect Gmail (replies, cold emails)", "href": "/settings?tab=connections",
+        {"key": "gmail", "label": "Connect Gmail (replies, cold emails)", "href": "/start",
          "done": bool(gmail_ready())},
         {"key": "phone", "label": "Get alerts on your phone (ntfy)", "href": "/settings?tab=connections",
          "done": bool(s.ntfy_url)},

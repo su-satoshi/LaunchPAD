@@ -63,7 +63,7 @@ function Inner() {
         {data?.last_sync && ` Last checked ${ago(data.last_sync)}.`}
       </PageHead>
       {status && !status.gmail_connected && (
-        <div className="mb-6"><Empty action={<Link className="btn-primary" href="/settings?tab=connections">Connect Gmail</Link>}>Gmail isn't connected yet, so nothing is read or sent.</Empty></div>
+        <div className="mb-6"><Empty action={<Link className="btn-primary" href="/start">Connect Gmail</Link>}>Gmail isn't connected yet, so nothing is read or sent.</Empty></div>
       )}
       <div className="mb-8 grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Emails to confirm" value={pending.length} />

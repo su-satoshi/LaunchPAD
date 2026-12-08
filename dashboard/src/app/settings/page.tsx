@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import SaveBar from "@/components/SaveBar";
 import { useSearchParams } from "next/navigation";
@@ -654,10 +655,13 @@ function ConnectionsTab() {
       <Section title="Connections">
         <ul className="panel text-sm">
           <li className="row"><span className="w-40 shrink-0 font-medium">AI</span>
-            <span className="flex-1 text-muted">{s.anthropic_key ? `Connected. Fast work on ${s.models.fast}, writing on ${s.models.write}. Monthly cap $${s.budget_usd}.` : "Add ANTHROPIC_API_KEY to the .env file, then restart."}</span></li>
+            <span className="flex-1 text-muted">{s.anthropic_key ? `Connected. Fast work on ${s.models.fast}, writing on ${s.models.write}. Monthly cap $${s.budget_usd}.` : "Not added yet."}</span>
+            <Link href="/start" className="btn-quiet">{s.anthropic_key ? "Change" : "Add key"}</Link></li>
           <li className="row"><span className="w-40 shrink-0 font-medium">Gmail</span>
-            <span className="flex-1 text-muted">{s.gmail_connected ? "Connected" : s.gmail_credentials_file ? "Ready to connect" : "Add gmail_credentials.json first (see the setup guide)"}</span>
-            {!s.gmail_connected && s.gmail_credentials_file && <button className="btn-primary" onClick={() => gmail.mutate()}>Connect Gmail</button>}</li>
+            <span className="flex-1 text-muted">{s.gmail_connected ? "Connected" : "Not connected. Takes two minutes with a Google app password."}</span>
+            {s.gmail_connected ? <Link href="/start" className="btn-quiet">Change</Link>
+              : <Link href="/start" className="btn-primary">Connect Gmail</Link>}
+            {!s.gmail_connected && s.gmail_credentials_file && <button className="btn-ghost" onClick={() => gmail.mutate()}>Use Google sign-in instead</button>}</li>
           <li className="row"><span className="w-40 shrink-0 font-medium">Phone alerts</span>
             <span className="flex-1 text-muted">{s.ntfy ? "Set up" : "Add NTFY_URL to .env and subscribe in the ntfy app"}</span>
             <button className="btn-quiet" onClick={() => alert.mutate()}>Send a test</button></li>

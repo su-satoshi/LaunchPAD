@@ -31,6 +31,12 @@ SCOPES = [
 
 
 def gmail_ready() -> bool:
+    from launchpad.inbox import mailbox
+    return get_settings().token_path.exists() or mailbox.configured()
+
+
+def _api() -> bool:
+    """Google API sign-in (advanced setup) if present, else the app-password setup."""
     return get_settings().token_path.exists()
 
 
@@ -65,6 +71,12 @@ def service():
 
 def build_message(to: str, subject: str, body: str, to_name: str | None = None,
                   attachment: str | None = None, in_reply_to: str | None = None) -> dict:
+    msg = compose(to, subject, body, to_name, attachment, in_reply_to)
+    return {"raw": base64.urlsafe_b64encode(msg.as_bytes()).decode()}
+
+
+def compose(to: str, subject: str, body: str, to_name: str | None = None,
+            attachment: str | None = None, in_reply_to: str | None = None) -> EmailMessage:
     if not valid_email(to):
         raise ValueError("invalid recipient address")
     msg = EmailMessage()
@@ -85,22 +97,31 @@ def build_message(to: str, subject: str, body: str, to_name: str | None = None,
             ctype = mimetypes.guess_type(p.name)[0] or "application/pdf"
             maintype, subtype = ctype.split("/", 1)
             msg.add_attachment(p.read_bytes(), maintype=maintype, subtype=subtype, filename=p.name)
-    return {"raw": base64.urlsafe_b64encode(msg.as_bytes()).decode()}
+    return msg
 
 
 def send_email(to: str, subject: str, body: str, to_name: str | None = None, attachment: str | None = None) -> dict:
+    if not _api():
+        from launchpad.inbox import mailbox
+        return mailbox.send(compose(to, subject, body, to_name, attachment))
     res = service().users().messages().send(userId="me", body=build_message(to, subject, body, to_name,
                                                                             attachment)).execute()
     return {"message_id": res.get("id", ""), "thread_id": res.get("threadId", "")}
 
 
 def create_draft(to: str, subject: str, body: str, to_name: str | None = None, attachment: str | None = None) -> dict:
+    if not _api():
+        from launchpad.inbox import mailbox
+        return mailbox.save_draft(compose(to, subject, body, to_name, attachment))
     res = service().users().drafts().create(
         userId="me", body={"message": build_message(to, subject, body, to_name, attachment)}).execute()
     return {"draft_id": res.get("id", "")}
 
 
 def list_recent(query: str, max_results: int = 50) -> list[dict]:
+    if not _api():
+        from launchpad.inbox import mailbox
+        return mailbox.list_recent(query, max_results)
     svc = service()
     ids = svc.users().messages().list(userId="me", q=query, maxResults=max_results).execute().get("messages", [])
     out = []
@@ -116,6 +137,9 @@ def list_recent(query: str, max_results: int = 50) -> list[dict]:
 
 def thread_replies(thread_id: str) -> list[dict]:
     """Messages in a thread that someone else sent (replies to your cold email)."""
+    if not _api():
+        from launchpad.inbox import mailbox
+        return mailbox.thread_replies(thread_id)
     svc = service()
     me = (svc.users().getProfile(userId="me").execute().get("emailAddress") or "").lower()
     t = svc.users().threads().get(userId="me", id=thread_id, format="metadata",
