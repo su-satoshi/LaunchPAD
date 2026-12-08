@@ -38,8 +38,8 @@ function Row({ s }: { s: Signal }) {
           <p className="mt-1 text-sm">{s.title}</p>
           {s.why && <p className="mt-1.5 text-[13px] text-muted">{s.why}</p>}
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
-            {s.url && <a href={s.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-muted hover:text-purple">{s.source || "Article"}<ExternalLink size={12} /></a>}
-            {s.careers_url && <a href={s.careers_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-muted hover:text-purple">Careers page<ExternalLink size={12} /></a>}
+            {s.url && <a href={s.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-muted hover:text-blue">{s.source || "Article"}<ExternalLink size={12} /></a>}
+            {s.careers_url && <a href={s.careers_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-muted hover:text-blue">Careers page<ExternalLink size={12} /></a>}
             {s.status === "watching" && <span className="text-muted">Watching their job board for new roles</span>}
           </div>
         </div>

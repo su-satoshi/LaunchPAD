@@ -23,9 +23,9 @@ function SignIn({ twoFactor }: { twoFactor: boolean }) {
   });
   return (
     <div className="flex min-h-screen items-center justify-center bg-ink px-5">
-      <form className="w-full max-w-sm rounded-3xl bg-surface p-7" onSubmit={(e) => { e.preventDefault(); setError(""); login.mutate(); }}>
+      <form className="w-full max-w-sm rounded-lg bg-surface p-7" onSubmit={(e) => { e.preventDefault(); setError(""); login.mutate(); }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.png" alt="" width={40} height={40} className="h-10 w-10 rounded-lg bg-ink p-1" />
+        <img src="/logo.png" alt="" width={40} height={40} className="h-10 w-10 rounded-sm bg-ink p-1" />
         <h1 className="h1 mt-4 text-[26px]">Sign in to LaunchPAD</h1>
         <label className="mt-6 block text-sm font-medium">Password
           <input className="input mt-1.5" type="password" autoComplete="current-password" autoFocus required value={password}

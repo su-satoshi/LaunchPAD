@@ -64,14 +64,14 @@ export default function PipelinePage() {
           <section key={c.key} aria-label={c.label}
             onDragOver={(e) => { e.preventDefault(); setOver(c.key); }} onDragLeave={() => setOver(null)}
             onDrop={(e) => { e.preventDefault(); setOver(null); const id = Number(e.dataTransfer.getData("text/plain")); if (id) move.mutate({ id, to: c.key }); }}
-            className={clsx("flex min-w-[220px] flex-1 flex-col rounded-2xl border p-2.5 transition-colors",
-              over === c.key ? "border-purple bg-tint" : "border-line bg-raised")}>
+            className={clsx("flex min-w-[220px] flex-1 flex-col rounded-lg border p-2.5 transition-colors",
+              over === c.key ? "border-blue bg-tint" : "border-line bg-raised")}>
             <h2 className="flex items-center justify-between px-1.5 pb-2.5 pt-1 text-sm font-semibold">{c.label}
               <span className="font-normal text-muted">{c.jobs.length}</span></h2>
             <ul className="flex min-h-[80px] flex-col gap-2">
               {c.jobs.map((j: Job) => (
                 <li key={j.id} draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", String(j.id))}
-                  className="cursor-grab rounded-xl border border-line bg-surface p-3 active:cursor-grabbing">
+                  className="cursor-grab rounded-md border border-line bg-surface p-3 active:cursor-grabbing">
                   <div className="flex items-start gap-2.5">
                     <CompanyMark name={j.company} />
                     <div className="min-w-0 flex-1">
@@ -80,7 +80,7 @@ export default function PipelinePage() {
                     </div>
                   </div>
                   <label className="sr-only" htmlFor={`m${j.id}`}>Move {j.title}</label>
-                  <select id={`m${j.id}`} className="mt-2 w-full rounded-lg border border-line bg-surface px-2 py-1 text-xs text-muted"
+                  <select id={`m${j.id}`} className="mt-2 w-full rounded-sm border border-line bg-surface px-2 py-1 text-xs text-muted"
                     value={c.key} onChange={(e) => move.mutate({ id: j.id, to: e.target.value })}>
                     {cols.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
                   </select>

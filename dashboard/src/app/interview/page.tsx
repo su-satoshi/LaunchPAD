@@ -24,7 +24,7 @@ export default function InterviewPage() {
         <ul className="grid gap-3 md:grid-cols-2">
           {data.map((r) => (
             <li key={r.job.id}>
-              <Link href={`/interview/${r.job.id}`} className="panel flex h-full flex-col p-5 transition-colors hover:border-purplesoft">
+              <Link href={`/interview/${r.job.id}`} className="panel flex h-full flex-col p-5 transition-colors hover:border-bluesoft">
                 <div className="flex items-start gap-3.5">
                   <CompanyMark name={r.job.company} />
                   <div className="min-w-0 flex-1">
@@ -33,10 +33,10 @@ export default function InterviewPage() {
                   </div>
                 </div>
                 <div className="mt-4 flex flex-wrap items-center gap-2 text-[13px]">
-                  {r.interview_at && <span className="chip border-purple bg-purple text-white"><CalendarClock size={12} />{day(r.interview_at)} {time(r.interview_at)}</span>}
+                  {r.interview_at && <span className="chip border-blue bg-blue text-white"><CalendarClock size={12} />{day(r.interview_at)} {time(r.interview_at)}</span>}
                   {r.job.outcome && <span className="chip border-ink bg-ink text-white capitalize">{r.job.outcome}</span>}
                   <span className="chip border-line bg-raised text-muted"><Mic size={12} />{r.sessions} practice{r.sessions === 1 ? "" : "s"}</span>
-                  {r.best_score !== null && <span className="chip border-tintline bg-tint text-purpledark">Best {r.best_score}/5</span>}
+                  {r.best_score !== null && <span className="chip border-tintline bg-tint text-bluedark">Best {r.best_score}/5</span>}
                   {!r.has_prep && <span className="text-muted">Notes not made yet</span>}
                 </div>
               </Link>
@@ -49,7 +49,7 @@ export default function InterviewPage() {
           {!ins?.certs?.length ? <Empty>Appears once IT ads have been collected.</Empty> : (
             <ul className="panel">{ins.certs.slice(0, 10).map((c: any) => (
               <li key={c.cert} className="row items-start text-sm">
-                <span className="w-12 shrink-0 font-semibold tabular-nums text-purple">{Math.round(c.share * 100)}%</span>
+                <span className="w-12 shrink-0 font-semibold tabular-nums text-blue">{Math.round(c.share * 100)}%</span>
                 <div className="flex-1"><p className="font-medium">{c.cert}</p><p className="text-muted">{c.study_time}, {c.cost}</p></div>
               </li>))}</ul>
           )}

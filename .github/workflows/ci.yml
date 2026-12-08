@@ -34,7 +34,7 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: dashboard/package-lock.json
-      - run: npm ci
+      - run: npm install --no-audit --no-fund
       - name: Type check
         run: npm run typecheck
       - name: Build

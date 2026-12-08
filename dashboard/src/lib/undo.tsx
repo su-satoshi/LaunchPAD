@@ -8,7 +8,7 @@ export function undoToast(ids: number[], what: string, qc: QueryClient, seconds 
   toast((t) => (
     <span className="flex items-center gap-3">
       <span>{what} in {seconds}s.</span>
-      <button className="font-semibold text-purple underline-offset-2 hover:underline" onClick={async () => {
+      <button className="font-semibold text-blue underline-offset-2 hover:underline" onClick={async () => {
         toast.dismiss(t.id);
         try {
           const r = await api.post<{ undone: number[] }>("/outreach/undo", { ids });

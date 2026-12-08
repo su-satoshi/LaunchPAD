@@ -22,7 +22,7 @@ function Dates({ g }: { g: Grad }) {
     onError: (e: Error) => toast.error(e.message),
   });
   if (!edit) return (
-    <button className="text-left text-[13px] text-muted hover:text-purple" onClick={() => setEdit(true)}>
+    <button className="text-left text-[13px] text-muted hover:text-blue" onClick={() => setEdit(true)}>
       {fmt(g.window.opens)} to {fmt(g.window.closes)} {g.confirmed ? "(last year's dates)" : "(estimate)"}, edit
     </button>
   );
@@ -54,10 +54,10 @@ function Program({ g }: { g: Grad }) {
           <p className="text-[13px] text-muted">{g.org}{g.streams ? `. ${g.streams}` : ""}</p>
         </div>
         <div className="text-right">
-          {w.state === "open" && <Chip tone="purple">Closes in {w.days} days</Chip>}
-          {w.state === "soon" && <Chip tone="dark">Opens in {w.days} days</Chip>}
+          {w.state === "open" && <Chip tone="orange">Closes in {w.days} days</Chip>}
+          {w.state === "soon" && <Chip tone="blue">Opens in {w.days} days</Chip>}
           {w.state === "later" && <Chip tone="idle">Opens in {w.days} days</Chip>}
-          {g.page_state === "open" && w.state !== "open" && <p className="mt-1 text-xs text-purple">The page says it's open</p>}
+          {g.page_state === "open" && w.state !== "open" && <p className="mt-1 text-xs text-blue">The page says it's open</p>}
         </div>
       </div>
       <div className="mt-2 flex flex-col gap-1">
@@ -69,7 +69,7 @@ function Program({ g }: { g: Grad }) {
           : <button className="btn-primary" onClick={() => prepare.mutate()} disabled={prepare.isPending}>Prepare now</button>}
         {g.url && <a href={g.url} target="_blank" rel="noopener noreferrer" className="btn-quiet">Program page<ExternalLink size={13} /></a>}
         {g.status !== "applied" ? <button className="btn-ghost" onClick={() => status.mutate("applied")}>I applied</button>
-          : <Chip tone="purple">Applied</Chip>}
+          : <Chip tone="blue">Applied</Chip>}
         <button className="btn-ghost ml-auto" onClick={() => status.mutate("hidden")}>Hide</button>
       </div>
     </li>
@@ -96,7 +96,7 @@ export default function GradsPage() {
         <div className="flex flex-col gap-8">
           {groups.filter((g) => g.items.length).map(({ k, items }) => (
             <section key={k}>
-              <h2 className="h2 mb-3 flex items-center gap-2"><CalendarClock size={16} className="text-purple" />{STATE[k]}<span className="text-sm font-normal text-muted">{items.length}</span></h2>
+              <h2 className="h2 mb-3 flex items-center gap-2"><CalendarClock size={16} className="text-blue" />{STATE[k]}<span className="text-sm font-normal text-muted">{items.length}</span></h2>
               <ul className="grid gap-3 xl:grid-cols-2">{items.map((g) => <Program key={g.id} g={g} />)}</ul>
             </section>
           ))}

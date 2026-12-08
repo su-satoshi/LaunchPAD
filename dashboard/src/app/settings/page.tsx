@@ -34,7 +34,7 @@ function Kickoff({ beforeStart, ready }: { beforeStart: () => Promise<unknown>; 
     onError: (e: Error) => toast.error(e.message) });
   const steps = k?.steps;
   return (
-    <section className="rounded-3xl bg-ink p-6 text-white">
+    <section className="rounded-lg bg-ink p-6 text-white">
       <div className="flex flex-wrap items-start justify-between gap-5">
         <div className="max-w-md">
           <h2 className="font-display text-[22px] font-semibold">Optimise and start applying</h2>
@@ -49,7 +49,7 @@ function Kickoff({ beforeStart, ready }: { beforeStart: () => Promise<unknown>; 
         </div>
       </div>
       <div className="mt-5 flex flex-wrap items-center gap-2.5">
-        <button className="btn bg-purple text-white hover:bg-[#7C3AED]" onClick={() => start.mutate()} disabled={!ready || k?.running || start.isPending}>
+        <button className="btn bg-blue text-white hover:bg-[#1640C0]" onClick={() => start.mutate()} disabled={!ready || k?.running || start.isPending}>
           <Rocket size={15} />{k?.running ? "Working..." : "Optimise and start"}</button>
         {k?.can_undo && !k?.running && <button className="btn border border-white/20 text-white hover:bg-white/10" onClick={() => undo.mutate()}>Undo optimising</button>}
         {!ready && <span className="text-sm text-white/60">Add your name, email and experience first (or upload a resume).</span>}
@@ -59,8 +59,8 @@ function Kickoff({ beforeStart, ready }: { beforeStart: () => Promise<unknown>; 
           {STEPS.map(([key, label]) => {
             const st = steps[key] ?? { state: "waiting" };
             return (
-              <li key={key} className="flex items-start gap-2.5 rounded-xl border border-white/10 px-3 py-2.5 text-sm">
-                {st.state === "done" ? <Check size={16} className="mt-0.5 shrink-0 text-purplesoft" /> : st.state === "running" ? <Loader2 size={16} className="mt-0.5 shrink-0 animate-spin text-white" />
+              <li key={key} className="flex items-start gap-2.5 rounded-md border border-white/10 px-3 py-2.5 text-sm">
+                {st.state === "done" ? <Check size={16} className="mt-0.5 shrink-0 text-bluesoft" /> : st.state === "running" ? <Loader2 size={16} className="mt-0.5 shrink-0 animate-spin text-white" />
                   : st.state === "failed" ? <X size={16} className="mt-0.5 shrink-0 text-[#FF8FA3]" /> : <Circle size={16} className="mt-0.5 shrink-0 text-white/30" />}
                 <span><span className={clsx(st.state === "waiting" ? "text-white/50" : "text-white")}>{label}</span>
                   {st.detail && <span className="block text-xs text-white/55">{st.detail}</span>}</span>
@@ -178,7 +178,7 @@ function Chips({ value, onChange, placeholder, lower }: { value: string[]; onCha
     <div>
       <ul className="flex flex-wrap gap-1.5">
         {value.map((v) => (
-          <li key={v} className="flex items-center gap-1 rounded-full border border-tintline bg-tint py-0.5 pl-3 pr-1 text-sm text-purpledark">{v}
+          <li key={v} className="flex items-center gap-1 rounded-full border border-tintline bg-tint py-0.5 pl-3 pr-1 text-sm text-bluedark">{v}
             <button type="button" className="rounded-full p-0.5 hover:bg-white" onClick={() => onChange(value.filter((x) => x !== v))} aria-label={`Remove ${v}`}><X size={12} /></button></li>
         ))}
         {value.length === 0 && <li className="text-sm text-muted">None yet</li>}
@@ -211,7 +211,7 @@ function Group({ c, onChange, onRemove }: { c: any; onChange: (c: any) => void; 
           <p className="font-medium">{c.label}</p>
           <p className="truncate text-sm text-muted">{c.titles.length} job titles, {c.queries.length} searches</p>
         </button>
-        <span className={clsx("chip", c.lane === "runner" ? "border-ink bg-ink text-white" : "border-tintline bg-tint text-purpledark")}>
+        <span className={clsx("chip", c.lane === "runner" ? "border-ink bg-ink text-white" : "border-tintline bg-tint text-bluedark")}>
           {c.lane === "runner" ? "Applied for you" : "You apply"}</span>
         <button type="button" className="btn-ghost px-2" onClick={() => setOpen(!open)} aria-label={open ? "Close" : "Open"}>
           <ChevronDown size={16} className={clsx("transition-transform", open && "rotate-180")} /></button>
@@ -249,7 +249,7 @@ function Places({ value, onChange }: { value: string[]; onChange: (v: string[]) 
     <div>
       <ul className="flex flex-wrap gap-2">
         {value.map((v) => (
-          <li key={v} className="flex items-center gap-1 rounded-full border border-tintline bg-tint py-1 pl-3 pr-1.5 text-sm capitalize text-purpledark">{v}
+          <li key={v} className="flex items-center gap-1 rounded-full border border-tintline bg-tint py-1 pl-3 pr-1.5 text-sm capitalize text-bluedark">{v}
             <button className="rounded-full p-0.5 hover:bg-white" onClick={() => onChange(value.filter((x) => x !== v))} aria-label={`Remove ${v}`}><X size={13} /></button></li>
         ))}
       </ul>
@@ -284,7 +284,7 @@ function PreferencesTab() {
       <Section title="On or off" className="mt-0" note="Switch either side off any time. Planned applications go back to the pool.">
         <div className="panel grid gap-3 p-5 sm:grid-cols-2">
           {([["runner", "Auto-apply", "Part-time and casual, non-IT, plus IT volunteering. Applied for you."], ["coach", "IT jobs", "Part-time to full-time, grad and internships. Tailored, you apply."]] as const).map(([k, n, note]) => (
-            <label key={k} className="flex items-start justify-between gap-4 rounded-xl bg-raised p-4">
+            <label key={k} className="flex items-start justify-between gap-4 rounded-md bg-raised p-4">
               <span><span className="block font-medium">{n}</span><span className="mt-0.5 block text-sm text-muted">{note}</span></span>
               <Toggle on={lanes[k]} onChange={(v) => { setLane({ [k]: v }); upd(["lanes", k], v); }} label={`${n} on or off`} />
             </label>
@@ -304,7 +304,7 @@ function PreferencesTab() {
       <Section title="Where" note="Jobs outside these places are left out (remote roles too, unless you include them).">
         <div className="panel p-5">
           <Places value={p.locations} onChange={(v) => upd(["locations"], v)} />
-          <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#6C2BD9]" checked={p.remote_ok} onChange={(e) => upd(["remote_ok"], e.target.checked)} />Include remote roles</label>
+          <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#1A4BE0]" checked={p.remote_ok} onChange={(e) => upd(["remote_ok"], e.target.checked)} />Include remote roles</label>
         </div>
       </Section>
 
@@ -313,7 +313,7 @@ function PreferencesTab() {
           <Num label="Auto-apply minimum ($/hr)" value={p.pay.min_hourly_non_it} step={0.5} onChange={(n) => upd(["pay", "min_hourly_non_it"], n)} hint="Volunteering has no pay rule" />
           <Num label="IT jobs minimum ($/hr)" value={p.pay.min_hourly_it ?? 0} step={0.5} onChange={(n) => upd(["pay", "min_hourly_it"], n)} hint="0 = any pay" />
           <Num label="Maximum ($/hr)" value={p.pay.max_hourly ?? 0} step={1} onChange={(n) => upd(["pay", "max_hourly"], n)} hint="Leaves out senior roles. 0 = none" />
-          <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" className="h-4 w-4 accent-[#6C2BD9]" checked={p.pay.casual_unknown_pay_ok} onChange={(e) => upd(["pay", "casual_unknown_pay_ok"], e.target.checked)} />Keep casual roles that don't state pay (award casual rates clear $30/hr)</label>
+          <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" className="h-4 w-4 accent-[#1A4BE0]" checked={p.pay.casual_unknown_pay_ok} onChange={(e) => upd(["pay", "casual_unknown_pay_ok"], e.target.checked)} />Keep casual roles that don't state pay (award casual rates clear $30/hr)</label>
           <div className="sm:col-span-3"><Field label="Never apply when the ad mentions" hint="Comma separated"><input className="input" value={p.exclude_keywords.join(", ")} onChange={(e) => upd(["exclude_keywords"], list(e.target.value))} /></Field></div>
         </div>
       </Section>
@@ -328,9 +328,9 @@ function PreferencesTab() {
           <Num label="Forms for you, per day" value={p.runner.max_assisted_per_day} onChange={(n) => upd(["runner", "max_assisted_per_day"], n)} hint="Company sites that need you to submit (Workday, PageUp)" />
           <Num label="Minimum match (%)" hint="Jobs scored below this are left out" value={Math.round(p.runner.min_score * 100)} step={5} onChange={(n) => upd(["runner", "min_score"], Math.min(100, Math.max(0, n)) / 100)} />
           <Num label="Ignore ads older than (days)" value={p.runner.max_job_age_days} onChange={(n) => upd(["runner", "max_job_age_days"], n)} />
-          <label className="flex items-start gap-2 text-sm sm:col-span-3"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#6C2BD9]" checked={!!p.runner.email_without_asking} onChange={(e) => upd(["runner", "email_without_asking"], e.target.checked)} />
+          <label className="flex items-start gap-2 text-sm sm:col-span-3"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#1A4BE0]" checked={!!p.runner.email_without_asking} onChange={(e) => upd(["runner", "email_without_asking"], e.target.checked)} />
             <span>Send application emails without asking<span className="block text-xs text-muted">When an employer can only be applied to by email. Off: each one waits in Email for your approval. Only in live mode, within the daily email limit.</span></span></label>
-          <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" className="h-4 w-4 accent-[#6C2BD9]" checked={p.runner.adaptive} onChange={(e) => upd(["runner", "adaptive"], e.target.checked)} />Adjust the target weekly from results</label>
+          <label className="flex items-center gap-2 self-end text-sm"><input type="checkbox" className="h-4 w-4 accent-[#1A4BE0]" checked={p.runner.adaptive} onChange={(e) => upd(["runner", "adaptive"], e.target.checked)} />Adjust the target weekly from results</label>
         </div>
       </Section>
 
@@ -394,7 +394,7 @@ function SourceRow({ d }: { d: Src }) {
         <button className="btn-ghost px-2" aria-label={`Remove ${d.name}`} onClick={() => { if (window.confirm(`Remove ${d.name}?`)) del.mutate(); }}><Trash2 size={15} /></button>
       </div>
       {test && (
-        <div className={clsx("mx-5 mb-4 rounded-xl px-4 py-3 text-sm", test.ok ? "bg-tint text-purpledark" : "bg-[#FDF0F2] text-bad")}>
+        <div className={clsx("mx-5 mb-4 rounded-md px-4 py-3 text-sm", test.ok ? "bg-tint text-bluedark" : "bg-[#FDF0F2] text-bad")}>
           {test.ok ? <>Found {test.count} job{test.count === 1 ? "" : "s"}{test.query && <> for "{test.query}"</>}:
             <ul className="mt-1 list-disc pl-5">{test.sample.map((j: any, i: number) => <li key={i}>{j.title}{j.company && j.company !== "Unknown" && `, ${j.company}`}</li>)}</ul></>
             : <>Nothing found{test.query && <> for "{test.query}"</>}. {test.detail || "The search URL may be wrong, or the site needs you signed in (Connections > Sign in once)."}</>}
@@ -408,7 +408,7 @@ function LanePick({ lanes, setLanes }: { lanes: string[]; setLanes: (l: string[]
   return (
     <div className="flex flex-wrap gap-4 text-sm">
       {([["runner", "Auto-apply (part-time, casual, volunteer)"], ["coach", "IT jobs"]] as const).map(([k, l]) => (
-        <label key={k} className="flex items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-[#6C2BD9]" checked={lanes.includes(k)}
+        <label key={k} className="flex items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-[#1A4BE0]" checked={lanes.includes(k)}
           onChange={(e) => setLanes(e.target.checked ? [...lanes, k] : lanes.filter((x) => x !== k))} />{l}</label>
       ))}
     </div>
@@ -442,10 +442,10 @@ function AddSource() {
             <div key={g}>
               <p className="mb-2 text-sm font-medium">{g}</p>
               <ul className="flex flex-col gap-2">{list.map((p) => (
-                <li key={p.name} className="flex items-center justify-between gap-3 rounded-xl bg-raised px-3.5 py-2.5 text-sm">
+                <li key={p.name} className="flex items-center justify-between gap-3 rounded-md bg-raised px-3.5 py-2.5 text-sm">
                   <span className="min-w-0"><span className="block truncate font-medium">{p.name}</span>
                     <span className="block text-xs text-muted">{p.lanes.length === 2 ? "Both" : p.lanes[0] === "coach" ? "IT jobs" : "Auto-apply"}</span></span>
-                  {p.added ? <span className="chip border-tintline bg-tint text-purpledark"><Check size={12} />Added</span>
+                  {p.added ? <span className="chip border-tintline bg-tint text-bluedark"><Check size={12} />Added</span>
                     : <button className="btn-quiet" onClick={() => preset.mutate(p.name)} disabled={preset.isPending}><Plus size={14} />Add</button>}
                 </li>))}</ul>
             </div>
@@ -506,7 +506,7 @@ function SourcesTab() {
         <Section title="Sign up once" note="Data-annotation platforms take one sign-up, not daily applications.">
           <ul className="panel">{platforms.map((d) => (
             <li key={d.id} className="row"><span className="flex-1 font-medium">{d.name}</span>
-              <a className="text-sm font-medium text-purple hover:underline" href={d.config.url} target="_blank" rel="noreferrer noopener">Open sign-up</a></li>))}</ul>
+              <a className="text-sm font-medium text-blue hover:underline" href={d.config.url} target="_blank" rel="noreferrer noopener">Open sign-up</a></li>))}</ul>
         </Section>
       )}
     </div>
@@ -524,10 +524,10 @@ function Codes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
     URL.revokeObjectURL(a.href);
   };
   return (
-    <div className="rounded-2xl border border-tintline bg-tint p-5">
-      <p className="font-medium text-purpledark">Save these recovery codes now</p>
-      <p className="mt-1 text-sm text-purpledark">Each one signs you in once if you lose your phone. They won't be shown again.</p>
-      <ul className="mt-3 grid grid-cols-2 gap-1.5 font-mono text-sm sm:grid-cols-5">{codes.map((c) => <li key={c} className="rounded-lg bg-surface px-2 py-1 text-center">{c}</li>)}</ul>
+    <div className="rounded-lg border border-tintline bg-tint p-5">
+      <p className="font-medium text-bluedark">Save these recovery codes now</p>
+      <p className="mt-1 text-sm text-bluedark">Each one signs you in once if you lose your phone. They won't be shown again.</p>
+      <ul className="mt-3 grid grid-cols-2 gap-1.5 font-mono text-sm sm:grid-cols-5">{codes.map((c) => <li key={c} className="rounded-sm bg-surface px-2 py-1 text-center">{c}</li>)}</ul>
       <div className="mt-4 flex gap-2"><button className="btn-quiet" onClick={download}>Download as a file</button><button className="btn-primary" onClick={onDone}>I've saved them</button></div>
     </div>
   );
@@ -561,7 +561,7 @@ function SecurityTab() {
     <div className="max-w-3xl">
       <Section title="Sign-in" className="mt-0" note="LaunchPAD only answers this Mac. A password stops other people and programs on this Mac from using it.">
         <form className="panel grid gap-4 p-5 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (!mismatch) setPassword.mutate(); }}>
-          <p className="text-sm sm:col-span-2">{st.enabled ? <span className="chip border-purple bg-purple text-white">On</span> : <span className="chip border-line bg-raised text-muted">Off</span>}
+          <p className="text-sm sm:col-span-2">{st.enabled ? <span className="chip border-blue bg-blue text-white">On</span> : <span className="chip border-line bg-raised text-muted">Off</span>}
             <span className="ml-2 text-muted">{st.enabled ? "Change your password below." : "Choose a password of 10 or more characters to switch it on."}</span></p>
           {st.enabled && <Field label="Current password"><input className="input" type="password" autoComplete="current-password" required value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></Field>}
           {st.enabled && st.two_factor && <Field label="Authenticator code"><input className="input" inputMode="numeric" autoComplete="one-time-code" required value={pw.code} onChange={(e) => setPw({ ...pw, code: e.target.value })} /></Field>}
@@ -576,7 +576,7 @@ function SecurityTab() {
         <Section title="Two-factor sign-in" note="A 6-digit code from an authenticator app (Google Authenticator, 1Password, Authy, Microsoft Authenticator) as well as your password.">
           {codes ? <Codes codes={codes} onDone={() => setCodes(null)} /> : st.two_factor ? (
             <div className="panel p-5">
-              <p className="text-sm"><span className="chip border-purple bg-purple text-white">On</span><span className="ml-2 text-muted">{st.recovery_left} recovery codes left.</span></p>
+              <p className="text-sm"><span className="chip border-blue bg-blue text-white">On</span><span className="ml-2 text-muted">{st.recovery_left} recovery codes left.</span></p>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <Field label="Password"><input className="input" type="password" autoComplete="current-password" value={check.password} onChange={(e) => setCheck({ ...check, password: e.target.value })} /></Field>
                 <Field label="Authenticator code"><input className="input" inputMode="numeric" autoComplete="one-time-code" value={check.code} onChange={(e) => setCheck({ ...check, code: e.target.value })} /></Field>
@@ -590,7 +590,7 @@ function SecurityTab() {
             <div className="panel grid gap-5 p-5 sm:grid-cols-[auto_1fr]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={String(setup.qr).startsWith("data:image/svg+xml") ? setup.qr : ""} alt="QR code for your authenticator app"
-                width={180} height={180} className="h-[180px] w-[180px] rounded-xl border border-line bg-white p-2" />
+                width={180} height={180} className="h-[180px] w-[180px] rounded-md border border-line bg-white p-2" />
               <div>
                 <p className="font-medium">Scan this with your authenticator app</p>
                 <p className="mt-1 text-sm text-muted">Or type this key: <code className="break-all rounded bg-raised px-1">{setup.secret}</code></p>

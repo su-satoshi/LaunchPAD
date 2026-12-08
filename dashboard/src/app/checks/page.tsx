@@ -32,7 +32,7 @@ export default function ChecksPage() {
         carries on filling and submitting by itself.
       </PageHead>
       {isLoading ? <Loading /> : !data?.length ? (
-        <Empty><span className="flex items-center gap-2"><ShieldCheck size={16} className="text-purple" />Nothing is blocked. The bot is applying on its own.</span></Empty>
+        <Empty><span className="flex items-center gap-2"><ShieldCheck size={16} className="text-blue" />Nothing is blocked. The bot is applying on its own.</span></Empty>
       ) : (
         <ul className="flex flex-col gap-3">
           {data.map((q) => (

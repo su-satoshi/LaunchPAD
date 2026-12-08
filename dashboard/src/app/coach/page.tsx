@@ -38,7 +38,7 @@ export default function CoachPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {data.map((p) => (
-            <Link key={p.id} href={`/coach/${p.id}`} className="panel block p-5 transition-colors hover:border-purplesoft">
+            <Link key={p.id} href={`/coach/${p.id}`} className="panel block p-5 transition-colors hover:border-bluesoft">
               <div className="flex items-start gap-3.5">
                 <CompanyMark name={p.job.company} />
                 <div className="min-w-0 flex-1">

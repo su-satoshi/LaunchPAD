@@ -1,35 +1,37 @@
 "use client";
+import { useLayoutEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import type { ReactNode } from "react";
 
-type Tone = "purple" | "dark" | "soft" | "idle" | "bad";
+type Tone = "blue" | "dark" | "soft" | "idle" | "bad" | "orange";
 const TONE: Record<Tone, string> = {
-  purple: "border-purple bg-purple text-white",
+  blue: "border-blue bg-blue text-white",
   dark: "border-ink bg-ink text-white",
-  soft: "border-tintline bg-tint text-purpledark",
+  soft: "border-tintline bg-tint text-bluedark",
   idle: "border-line bg-raised text-muted",
+  orange: "border-[#FAD3BD] bg-orangetint text-orangeink",
   bad: "border-[#F3C9D1] bg-[#FDF0F2] text-bad",
 };
 
 const STATUS: Record<string, { label: string; tone: Tone }> = {
   planned: { label: "Scheduled", tone: "soft" },
-  running: { label: "Applying now", tone: "purple" },
-  applied: { label: "Applied", tone: "purple" },
+  running: { label: "Applying now", tone: "blue" },
+  applied: { label: "Applied", tone: "blue" },
   filled_dry_run: { label: "Filled, not sent (test)", tone: "idle" },
-  needs_you: { label: "Waiting for you", tone: "dark" },
+  needs_you: { label: "Waiting for you", tone: "orange" },
   failed: { label: "Didn't go through", tone: "bad" },
   skipped: { label: "Skipped", tone: "idle" },
   cancelled: { label: "Returned to pool", tone: "idle" },
-  ready: { label: "Ready", tone: "purple" },
+  ready: { label: "Ready", tone: "blue" },
   drafting: { label: "Preparing", tone: "soft" },
   dismissed: { label: "Dismissed", tone: "idle" },
   draft: { label: "Needs approval", tone: "dark" },
   approved: { label: "Sending", tone: "soft" },
   sending: { label: "Sending", tone: "soft" },
-  sent: { label: "Sent", tone: "purple" },
-  posted: { label: "Posted", tone: "purple" },
+  sent: { label: "Sent", tone: "blue" },
+  posted: { label: "Posted", tone: "blue" },
   pending: { label: "To confirm", tone: "dark" },
-  accepted: { label: "Updated", tone: "purple" },
+  accepted: { label: "Updated", tone: "blue" },
   info: { label: "Info", tone: "idle" },
 };
 
@@ -39,14 +41,14 @@ export function Status({ status }: { status: string }) {
 }
 
 export function Chip({ tone = "idle", children }: { tone?: Tone | "go" | "wait" | "runway" | "hold"; children: ReactNode }) {
-  const map: Record<string, Tone> = { go: "purple", wait: "soft", runway: "soft", hold: "dark" };
+  const map: Record<string, Tone> = { go: "blue", wait: "soft", runway: "soft", hold: "dark" };
   return <span className={clsx("chip", TONE[(map[tone] ?? tone) as Tone])}>{children}</span>;
 }
 
 export function Toggle({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
-      className={clsx("relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50", on ? "bg-purple" : "bg-[#D6D4DE]")}>
+      className={clsx("relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50", on ? "bg-blue" : "bg-[#CFCFCF]")}>
       <span className={clsx("absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-all", on ? "left-6" : "left-1")} />
     </button>
   );
@@ -73,7 +75,7 @@ export function PageHead({ title, chip, children, action, aside }: {
 export function LaneSwitch({ on, onChange, name }: { on: boolean; onChange: (v: boolean) => void; name: string }) {
   return (
     <label className={clsx("flex items-center gap-3 rounded-full border py-1.5 pl-4 pr-1.5 text-sm font-medium",
-      on ? "border-tintline bg-tint text-purpledark" : "border-line bg-raised text-muted")}>
+      on ? "border-tintline bg-tint text-bluedark" : "border-line bg-raised text-muted")}>
       {name} {on ? "on" : "off"}
       <Toggle on={on} onChange={onChange} label={`${name} on or off`} />
     </label>
@@ -82,7 +84,7 @@ export function LaneSwitch({ on, onChange, name }: { on: boolean; onChange: (v: 
 
 export function Stat({ label, value, note, dark }: { label: string; value: ReactNode; note?: ReactNode; dark?: boolean }) {
   return (
-    <div className={clsx("min-w-0 rounded-2xl border px-5 py-4", dark ? "border-ink bg-ink text-white" : "border-line bg-surface shadow-card")}>
+    <div className={clsx("min-w-0 rounded-lg border px-5 py-4", dark ? "border-ink bg-ink text-white" : "border-line bg-surface shadow-card")}>
       <p className={clsx("text-[13px] font-medium", dark ? "text-white/60" : "text-muted")}>{label}</p>
       <p className="mt-1.5 font-display text-[30px] font-semibold leading-none tracking-tight">{value}</p>
       {note && <p className={clsx("mt-2 text-xs", dark ? "text-white/60" : "text-muted")}>{note}</p>}
@@ -109,27 +111,39 @@ export function Section({ title, note, action, children, className }: {
 
 export function Empty({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col items-start gap-3 rounded-2xl border border-dashed border-[#D6D4DE] px-5 py-6 text-sm text-muted">
+    <div className="flex min-w-0 flex-col items-start gap-3 rounded-lg border border-dashed border-[#CFCFCF] px-5 py-6 text-sm text-muted">
       <div>{children}</div>
       {action}
     </div>
   );
 }
 
+// Tabs: one ink pill slides to the chosen tab (transform only, 240ms), its label in white.
 export function Tabs<T extends string>({ value, onChange, tabs }: {
   value: T; onChange: (v: T) => void; tabs: { value: T; label: string; count?: number }[];
 }) {
+  const wrap = useRef<HTMLDivElement>(null);
+  const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = wrap.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]');
+    if (el) setPill({ x: el.offsetLeft, w: el.offsetWidth });
+  }, [value, tabs.length, tabs.map((t) => t.count).join(",")]);
   return (
-    <div className="mb-5 flex gap-1 overflow-x-auto border-b border-line" role="tablist">
-      {tabs.map((t) => (
-        <button key={t.value} role="tab" aria-selected={value === t.value} onClick={() => onChange(t.value)}
-          className={clsx("-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 px-3 pb-2.5 pt-1 text-sm transition-colors",
-            value === t.value ? "border-purple font-medium text-fg" : "border-transparent text-muted hover:text-fg")}>
-          {t.label}
-          {t.count !== undefined && t.count > 0 && <span className={clsx("rounded-full px-1.5 text-[11px] font-semibold",
-            value === t.value ? "bg-purple text-white" : "bg-raised text-muted")}>{t.count}</span>}
-        </button>
-      ))}
+    <div ref={wrap} className="relative mb-5 flex gap-1 overflow-x-auto rounded-md bg-raised p-1 [scrollbar-width:none] sm:inline-flex" role="tablist">
+      {pill && <span aria-hidden="true" className="absolute left-0 top-1 bottom-1 rounded-sm bg-ink transition-transform duration-[240ms] ease-ui motion-reduce:transition-none"
+        style={{ width: pill.w, transform: `translateX(${pill.x}px)` }} />}
+      {tabs.map((t) => {
+        const on = value === t.value;
+        return (
+          <button key={t.value} role="tab" aria-selected={on} onClick={() => onChange(t.value)}
+            className={clsx("relative z-10 flex min-h-[36px] items-center gap-2 whitespace-nowrap rounded-sm px-3.5 text-sm transition-colors duration-150",
+              on ? "font-medium text-white" : "text-muted hover:text-fg")}>
+            {t.label}
+            {t.count !== undefined && t.count > 0 && <span className={clsx("rounded-full px-1.5 text-[11px] font-semibold",
+              on ? "bg-white/20 text-white" : "bg-orange text-ink")}>{t.count}</span>}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -152,7 +166,7 @@ export function Loading() {
 export function Bar({ value, max, className }: { value: number; max: number; className?: string }) {
   return (
     <span className="block h-2 w-full rounded-full bg-raised">
-      <span className={clsx("block h-2 rounded-full", className ?? "bg-purple")} style={{ width: `${max ? Math.max(2, (value / max) * 100) : 0}%` }} />
+      <span className={clsx("block h-2 rounded-full", className ?? "bg-blue")} style={{ width: `${max ? Math.max(2, (value / max) * 100) : 0}%` }} />
     </span>
   );
 }

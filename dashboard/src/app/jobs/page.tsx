@@ -46,8 +46,8 @@ function Inner() {
       </PageHead>
 
       <div className="panel mb-6 p-4">
-        <p className="mb-3 flex items-center gap-2 text-sm font-medium"><SlidersHorizontal size={15} className="text-purple" />Filters
-          {any && <button className="ml-auto text-xs font-medium text-purple" onClick={() => setF({ ...f, location: "", payMin: "", payMax: "", lane: "", type: "" })}>Clear</button>}</p>
+        <p className="mb-3 flex items-center gap-2 text-sm font-medium"><SlidersHorizontal size={15} className="text-blue" />Filters
+          {any && <button className="ml-auto text-xs font-medium text-blue" onClick={() => setF({ ...f, location: "", payMin: "", payMax: "", lane: "", type: "" })}>Clear</button>}</p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
           <input className="input lg:col-span-2" placeholder="Title or company" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} aria-label="Search title or company" />
           <input className="input lg:col-span-2" placeholder="Location, e.g. Melbourne, Box Hill" value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} aria-label="Location" list="areas" />
@@ -75,10 +75,10 @@ function Inner() {
             <li key={j.id} className="row items-start">
               <CompanyMark name={j.company} />
               <div className="min-w-0 flex-1">
-                <a href={j.url ?? "#"} target="_blank" rel="noreferrer noopener" className="block truncate font-medium hover:text-purple">{j.title}</a>
+                <a href={j.url ?? "#"} target="_blank" rel="noreferrer noopener" className="block truncate font-medium hover:text-blue">{j.title}</a>
                 <p className="truncate text-sm text-muted">{[j.company, j.location, jobType(j.job_type), j.source, ago(j.found_at)].filter(Boolean).join(", ")}</p>
                 {j.route && <div className="mt-1.5 flex flex-wrap items-center gap-2"><RouteChip job={j} />
-                  {j.route_url && <a href={j.route_url} target="_blank" rel="noreferrer noopener" className="text-xs text-muted hover:text-purple">company page</a>}</div>}
+                  {j.route_url && <a href={j.route_url} target="_blank" rel="noreferrer noopener" className="text-xs text-muted hover:text-blue">company page</a>}</div>}
                 {j.filter_reason && <p className="mt-0.5 text-sm text-bad">{j.filter_reason}</p>}
                 {j.safety_flags.length > 0 && <p className="mt-0.5 text-sm text-bad">Ad contained text aimed at AI: removed before reading</p>}
               </div>

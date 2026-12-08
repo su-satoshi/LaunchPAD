@@ -6,15 +6,15 @@ import { time } from "@/lib/format";
 
 // Today's auto-applications: one block per application (B), then what's happening now and next (A).
 const BLOCK: Record<string, string> = {
-  applied: "bg-purplesoft",
-  running: "bg-purple",
+  applied: "bg-bluesoft",
+  running: "bg-blue",
   needs_you: "bg-white",
   failed: "bg-bad",
   filled_dry_run: "bg-white/40",
   planned: "border border-white/30",
 };
 const KEY: [string, string, string][] = [
-  ["applied", "sent", "bg-purplesoft"], ["running", "applying", "bg-purple"], ["needs_you", "waiting for you", "bg-white"],
+  ["applied", "sent", "bg-bluesoft"], ["running", "applying", "bg-blue"], ["needs_you", "waiting for you", "bg-white"],
   ["filled_dry_run", "filled (test)", "bg-white/40"], ["failed", "didn't go through", "bg-bad"], ["planned", "scheduled", "border border-white/40"],
 ];
 
@@ -49,11 +49,11 @@ export default function TodayStrip({ items }: { items: QueueItem[] }) {
             return (
               <li key={q.id} className="border-b border-white/10">
                 <Link href={`/applications?item=${q.id}`} className="group flex items-center gap-4 py-3 text-[15px]">
-                  <span className={clsx("w-12 shrink-0 text-sm tabular-nums", isNow ? "font-semibold text-purplesoft" : "text-white/55")}>
+                  <span className={clsx("w-12 shrink-0 text-sm tabular-nums", isNow ? "font-semibold text-bluesoft" : "text-white/55")}>
                     {isNow ? "Now" : time(q.planned_for)}</span>
                   <span className="min-w-0 flex-1 truncate">{q.job.title}<span className="text-white/55">, {q.job.company}</span></span>
-                  {isNow && <span className="chip border-purple bg-purple text-white">Applying</span>}
-                  {isNext && <span className="chip border-purplesoft/60 bg-transparent text-purplesoft">Next</span>}
+                  {isNow && <span className="chip border-blue bg-blue text-white">Applying</span>}
+                  {isNext && <span className="chip border-bluesoft/60 bg-transparent text-bluesoft">Next</span>}
                 </Link>
               </li>
             );

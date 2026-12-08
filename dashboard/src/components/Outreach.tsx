@@ -42,13 +42,13 @@ export function DraftCard({ o }: { o: Outreach }) {
       </div>
       {isEmail ? <p className="mt-3 text-sm"><span className="text-muted">To </span><span className="font-medium">{o.target_name ? `${o.target_name} <${o.target}>` : o.target}</span></p> : (
         o.post_text ? (
-          <div className="mt-3 rounded-xl bg-raised px-3.5 py-2.5 text-sm">
+          <div className="mt-3 rounded-md bg-raised px-3.5 py-2.5 text-sm">
             <p className="flex items-center justify-between gap-2 font-medium">
               <span>Replying to {o.post_author || "a hiring post"}</span>
-              {o.url && <a href={o.url} target="_blank" rel="noreferrer noopener" className="flex items-center gap-1 text-xs font-normal text-muted hover:text-purple">Open<ExternalLink size={12} /></a>}
+              {o.url && <a href={o.url} target="_blank" rel="noreferrer noopener" className="flex items-center gap-1 text-xs font-normal text-muted hover:text-blue">Open<ExternalLink size={12} /></a>}
             </p>
             <p className={clsx("mt-1 whitespace-pre-line text-muted", !showPost && "line-clamp-3")}>{o.post_text}</p>
-            {o.post_text.length > 220 && <button className="mt-1 text-xs font-medium text-purple" onClick={() => setShowPost(!showPost)}>{showPost ? "Less" : "More"}</button>}
+            {o.post_text.length > 220 && <button className="mt-1 text-xs font-medium text-blue" onClick={() => setShowPost(!showPost)}>{showPost ? "Less" : "More"}</button>}
           </div>
         ) : o.target && <p className="mt-3 text-sm text-muted">{o.platform === "reddit" && !o.target.startsWith("http") ? `r/${o.target}` : o.target}</p>
       )}
@@ -80,14 +80,14 @@ export function SentCard({ o }: { o: Outreach }) {
           <div className="flex flex-wrap items-center gap-2">
             <span className="chip border-ink bg-ink text-white">{SITE[o.platform] ?? o.platform}</span>
             <span className="chip border-line bg-raised text-muted">{KIND[o.kind] ?? o.kind}</span>
-            {o.auto && <span className="chip border-tintline bg-tint text-purpledark">Autopilot</span>}
+            {o.auto && <span className="chip border-tintline bg-tint text-bluedark">Autopilot</span>}
             <span className="text-xs text-muted">{ago(o.sent_at)}</span>
           </div>
           <p className="mt-2 truncate font-medium">{o.platform === "gmail" ? `${o.subject} - ${o.target_name || o.target}` : (o.post_author ? `To ${o.post_author}: ` : "") + (o.subject || o.body.slice(0, 80))}</p>
           <p className="mt-0.5 line-clamp-2 text-sm text-muted">{o.body}</p>
         </div>
         <span className={clsx("flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold",
-          o.new_replies ? "bg-purple text-white" : o.reply_count ? "bg-tint text-purpledark" : "bg-raised text-muted")}>
+          o.new_replies ? "bg-blue text-white" : o.reply_count ? "bg-tint text-bluedark" : "bg-raised text-muted")}>
           <MessageCircle size={13} />{o.new_replies ? `${o.new_replies} new` : o.reply_count ? `${o.reply_count}` : "No reply yet"}
         </span>
       </button>
@@ -96,7 +96,7 @@ export function SentCard({ o }: { o: Outreach }) {
           {o.replies.length === 0 ? <p className="text-sm text-muted">No replies yet. Checked {o.checked_at ? ago(o.checked_at) : "soon"}.</p> : (
             <ul className="space-y-2.5">
               {o.replies.map((r, i) => (
-                <li key={i} className="rounded-xl bg-raised px-3.5 py-2.5 text-sm">
+                <li key={i} className="rounded-md bg-raised px-3.5 py-2.5 text-sm">
                   <p className="font-medium">{r.author || "Someone"}</p>
                   <p className="mt-0.5 whitespace-pre-line text-muted">{r.text}</p>
                 </li>
@@ -127,7 +127,7 @@ export function ApproveAll({ items }: { items: Outreach[] }) {
   });
   if (ids.length < 2) return null;
   return (
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-raised px-4 py-3">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-raised px-4 py-3">
       <p className="text-sm text-muted">{ids.length} drafts. Read them first, then send them together.</p>
       <button className="btn-dark" onClick={() => go.mutate()} disabled={go.isPending}>Approve all {ids.length}</button>
     </div>

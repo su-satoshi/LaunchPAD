@@ -41,7 +41,7 @@ function SiteCard({ k, s, prefs }: { k: (typeof SITES)[number]; s?: SiteStats; p
         <Toggle on={on} onChange={(v) => set("platforms", v)} label={`Use ${SITE[k]}`} />
       </div>
       <p className="mt-1 text-sm text-muted">{s ? `${s.sent} sent, ${s.replies} repl${s.replies === 1 ? "y" : "ies"}${s.reply_rate !== null ? `, ${s.reply_rate}% answered` : ""}` : "-"}</p>
-      <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-raised px-3.5 py-2.5">
+      <div className="mt-4 flex items-center justify-between gap-3 rounded-md bg-raised px-3.5 py-2.5">
         <span className="text-sm"><span className="font-medium">Autopilot</span>
           <span className="block text-xs text-muted">{auto ? `Posts up to ${social.daily_cap[k]} a day without asking (${s?.auto_today ?? 0} today)` : "Every message waits for you"}</span></span>
         <Toggle on={auto} disabled={!on} onChange={(v) => {

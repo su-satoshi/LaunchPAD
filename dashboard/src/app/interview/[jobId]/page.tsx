@@ -16,8 +16,8 @@ function Score({ n }: { n?: number | null }) {
   if (n === null || n === undefined) return null;
   return (
     <span className="flex items-center gap-1" aria-label={`${n} out of 5`}>
-      {[1, 2, 3, 4, 5].map((i) => <span key={i} className={clsx("h-1.5 w-4 rounded-full", i <= Math.round(n) ? "bg-purple" : "bg-line")} />)}
-      <span className="ml-1 text-xs font-semibold text-purpledark">{n}/5</span>
+      {[1, 2, 3, 4, 5].map((i) => <span key={i} className={clsx("h-1.5 w-4 rounded-full", i <= Math.round(n) ? "bg-blue" : "bg-line")} />)}
+      <span className="ml-1 text-xs font-semibold text-bluedark">{n}/5</span>
     </span>
   );
 }
@@ -78,9 +78,9 @@ function Practice({ jobId }: { jobId: number }) {
         {session.turns.map((t, i) => (
           <li key={i}>
             <p className="flex gap-3 font-medium"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ink text-[11px] text-white">{i + 1}</span>{t.q}</p>
-            {t.a && <p className="ml-9 mt-2 whitespace-pre-line rounded-xl bg-raised px-3.5 py-2.5 text-[15px]">{t.a}</p>}
+            {t.a && <p className="ml-9 mt-2 whitespace-pre-line rounded-md bg-raised px-3.5 py-2.5 text-[15px]">{t.a}</p>}
             {t.feedback && (
-              <div className="ml-9 mt-2 rounded-xl border border-tintline bg-tint px-3.5 py-2.5 text-sm text-purpledark">
+              <div className="ml-9 mt-2 rounded-md border border-tintline bg-tint px-3.5 py-2.5 text-sm text-bluedark">
                 <div className="mb-1"><Score n={t.score} /></div>
                 {t.feedback}{t.hint && <span className="mt-1 block font-medium">Try: {t.hint}</span>}
               </div>
@@ -105,7 +105,7 @@ function Notes({ c }: { c: any }) {
       {c.overview && <p className="leading-relaxed">{c.overview}</p>}
       {c.rounds?.length > 0 && <Section title="What to expect">
         <ol className="panel">{c.rounds.map((r: any, i: number) => (
-          <li key={i} className="row items-start text-sm"><span className="w-6 shrink-0 font-semibold text-purple">{i + 1}</span>
+          <li key={i} className="row items-start text-sm"><span className="w-6 shrink-0 font-semibold text-blue">{i + 1}</span>
             <div><p className="font-medium capitalize">{r.round} with {r.audience}</p><p className="text-muted">{r.focus}</p>
               {r.tips?.length > 0 && <ul className="mt-1 list-disc pl-5 text-muted">{r.tips.map((t: string) => <li key={t}>{t}</li>)}</ul>}</div></li>))}
         </ol></Section>}

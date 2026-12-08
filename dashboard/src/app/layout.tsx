@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   description: "Your job search, paced across the day",
   icons: { icon: "/icon.png", apple: "/apple-touch-icon.png" },
 };
-export const viewport: Viewport = { themeColor: "#0C0B10" };
+export const viewport: Viewport = { themeColor: "#111111" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

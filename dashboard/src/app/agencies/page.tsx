@@ -29,7 +29,7 @@ function Card({ a }: { a: Agency }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <p className="font-display text-[16px] font-semibold">{a.name}</p>
-            {a.update_due && <Chip tone="dark">Update due</Chip>}
+            {a.update_due && <Chip tone="orange">Update due</Chip>}
           </div>
           <p className="text-[13px] text-muted">{a.focus}</p>
         </div>

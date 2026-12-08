@@ -28,21 +28,21 @@ export default function SetupChecklist() {
         </div>
         <button className="btn-ghost text-[13px]" onClick={() => tick.mutate({ dismissed: true })}>Hide</button>
       </div>
-      <div className="mt-3 h-1.5 rounded-full bg-raised"><div className="h-1.5 rounded-full bg-purple" style={{ width: `${(data.done / data.total) * 100}%` }} /></div>
+      <div className="mt-3 h-1.5 rounded-full bg-raised"><div className="h-1.5 rounded-full bg-blue" style={{ width: `${(data.done / data.total) * 100}%` }} /></div>
       <ol className={clsx("mt-4 grid gap-x-6 gap-y-1", all && "md:grid-cols-2")}>
         {shown.map((i) => (
           <li key={i.key} className="flex items-center gap-3 py-1.5">
             <button type="button" disabled={!i.manual} onClick={() => i.manual && tick.mutate({ [i.key]: !i.done })}
               aria-label={i.manual ? `Mark "${i.label}" ${i.done ? "not done" : "done"}` : undefined}
               className={clsx("flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
-                i.done ? "border-purple bg-purple text-white" : "border-[#D6D4DE]", i.manual && "cursor-pointer")}>
+                i.done ? "border-blue bg-blue text-white" : i === next ? "border-2 border-orange" : "border-[#CFCFCF]", i.manual && "cursor-pointer")}>
               {i.done && <Check size={12} strokeWidth={3} />}
             </button>
-            <Link href={i.href} className={clsx("text-sm", i.done ? "text-muted line-through" : i === next ? "font-medium text-fg hover:text-purple" : "text-fg hover:text-purple")}>{i.label}</Link>
+            <Link href={i.href} className={clsx("text-sm", i.done ? "text-muted line-through" : i === next ? "font-medium text-fg hover:text-blue" : "text-fg hover:text-blue")}>{i.label}</Link>
           </li>
         ))}
       </ol>
-      <button className="mt-2 text-[13px] font-medium text-purple hover:underline" onClick={() => setAll(!all)}>
+      <button className="mt-2 text-[13px] font-medium text-blue hover:underline" onClick={() => setAll(!all)}>
         {all ? "Show only the next steps" : `Show all ${data.total} steps`}</button>
     </section>
   );

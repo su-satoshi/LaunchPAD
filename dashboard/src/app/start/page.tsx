@@ -35,9 +35,9 @@ function Shell({ step, setStep, done, children }: { step: number; setStep: (n: n
           <li key={s}>
             <button onClick={() => setStep(i)} aria-current={i === step ? "step" : undefined}
               className="group flex w-full flex-col gap-2 text-left">
-              <span className={clsx("h-1.5 rounded-full", done[i] ? "bg-purple" : i === step ? "bg-ink" : "bg-line")} />
+              <span className={clsx("h-1.5 rounded-full", done[i] ? "bg-blue" : i === step ? "bg-ink" : "bg-line")} />
               <span className={clsx("flex items-center gap-1 text-xs", i === step ? "font-semibold text-fg" : "text-muted group-hover:text-fg")}>
-                {done[i] && <Check size={12} className="text-purple" aria-label="done" />}{s}</span>
+                {done[i] && <Check size={12} className="text-blue" aria-label="done" />}{s}</span>
             </button>
           </li>
         ))}
@@ -80,15 +80,15 @@ function KeyStep({ s, next }: { s: Setup; next: () => void }) {
         monthly limit ($40 by default).
       </p>
       {s.anthropic_key ? (
-        <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl bg-tint px-4 py-3 text-sm">
-          <Lock size={15} className="text-purple" aria-hidden="true" />
+        <div className="mt-5 flex flex-wrap items-center gap-3 rounded-md bg-tint px-4 py-3 text-sm">
+          <Lock size={15} className="text-blue" aria-hidden="true" />
           <span className="flex-1">A key is saved{s.secure_store === "Keychain" ? " in your Mac's Keychain" : ""}. It's never shown again.</span>
           <button className="btn-ghost text-[13px]" onClick={() => remove.mutate()}>Remove it</button>
         </div>
       ) : (
         <>
           <ol className="mt-5 list-decimal space-y-1.5 pl-5 text-sm">
-            <li>Open <a className="font-medium text-purple hover:underline" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">
+            <li>Open <a className="font-medium text-blue hover:underline" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">
               console.anthropic.com/settings/keys<ExternalLink size={12} className="ml-1 inline" aria-hidden="true" /></a> and sign in.</li>
             <li>Press <b>Create key</b>, name it LaunchPAD, and copy it. It starts with <code>sk-ant-api03-</code>.</li>
             <li>Paste it here. Only paste it here, never in a chat or email.</li>
@@ -137,15 +137,15 @@ function ResumeStep({ s, back, next }: { s: Setup; back: () => void; next: () =>
         LaunchPAD turns it into your profile. Every resume, letter and form answer is written only from it, so
         nothing is made up.
       </p>
-      <label className={clsx("mt-5 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 py-10 text-center transition-colors",
-        busy ? "border-purple bg-tint" : "border-line hover:border-purple hover:bg-tint")}>
+      <label className={clsx("mt-5 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-6 py-10 text-center transition-colors",
+        busy ? "border-blue bg-tint" : "border-line hover:border-blue hover:bg-tint")}>
         <span className="text-sm font-medium">{busy ? (build.isPending ? "Building your profile, about a minute..." : "Reading...") : prof?.resume_filename ? `${prof.resume_filename}. Choose another to replace it` : "Choose your resume"}</span>
         <span className="text-xs text-muted">PDF, Word or text</span>
         <input type="file" accept=".pdf,.docx,.txt,.md" className="sr-only" disabled={busy}
           onChange={(e) => e.target.files?.[0] && upload.mutate(e.target.files[0])} />
       </label>
-      {s.profile_ready && <p className="mt-4 flex items-center gap-2 text-sm"><Check size={15} className="text-purple" />Profile ready.
-        <Link href="/settings?tab=profile" className="font-medium text-purple hover:underline">Check it</Link></p>}
+      {s.profile_ready && <p className="mt-4 flex items-center gap-2 text-sm"><Check size={15} className="text-blue" />Profile ready.
+        <Link href="/settings?tab=profile" className="font-medium text-blue hover:underline">Check it</Link></p>}
       {prof?.resume_filename && !s.profile_ready && s.anthropic_key && !busy &&
         <button className="btn-quiet mt-4" onClick={() => build.mutate()}>Build my profile</button>}
       <Nav onBack={back} onNext={next} nextDisabled={busy} skip={s.profile_ready ? undefined : next} />
@@ -198,8 +198,8 @@ function EmailStep({ s, back, next }: { s: Setup; back: () => void; next: () => 
         anything you haven't approved.
       </p>
       {s.email.connected ? (
-        <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl bg-tint px-4 py-3 text-sm">
-          <Check size={15} className="text-purple" aria-hidden="true" />
+        <div className="mt-5 flex flex-wrap items-center gap-3 rounded-md bg-tint px-4 py-3 text-sm">
+          <Check size={15} className="text-blue" aria-hidden="true" />
           <span className="flex-1">Connected{s.email.address ? ` as ${s.email.address}` : ""}.</span>
           {s.email.mode === "app_password" && <button className="btn-ghost text-[13px]" onClick={() => remove.mutate()}>Disconnect</button>}
         </div>
@@ -207,7 +207,7 @@ function EmailStep({ s, back, next }: { s: Setup; back: () => void; next: () => 
         <>
           <ol className="mt-5 list-decimal space-y-1.5 pl-5 text-sm">
             <li>Turn on 2-Step Verification for your Google account, if it isn't already.</li>
-            <li>Open <a className="font-medium text-purple hover:underline" href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">
+            <li>Open <a className="font-medium text-blue hover:underline" href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">
               myaccount.google.com/apppasswords<ExternalLink size={12} className="ml-1 inline" aria-hidden="true" /></a>, name it LaunchPAD and press Create.</li>
             <li>Copy the 16-letter password Google shows and paste it below.</li>
           </ol>
@@ -242,7 +242,7 @@ function GoStep({ s, back }: { s: Setup; back: () => void }) {
       <ul className="mt-5 grid gap-2 sm:grid-cols-2">
         {items.map(([ok, label]) => (
           <li key={label} className="flex items-center gap-2 text-sm">
-            <span className={clsx("flex h-5 w-5 items-center justify-center rounded-full", ok ? "bg-purple text-white" : "border border-line")}>{ok && <Check size={12} strokeWidth={3} />}</span>
+            <span className={clsx("flex h-5 w-5 items-center justify-center rounded-full", ok ? "bg-blue text-white" : "border border-line")}>{ok && <Check size={12} strokeWidth={3} />}</span>
             <span className={ok ? "" : "text-muted"}>{label}</span>
           </li>
         ))}

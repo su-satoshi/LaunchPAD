@@ -1,32 +1,58 @@
-@import "@fontsource-variable/instrument-sans";
-@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root { color-scheme: light; }
+:root {
+  color-scheme: light;
+  /* motion tokens from the design skill: 150ms in, 120ms out, 90ms press, one ease-out, no bounce */
+  --m-in: 150ms; --m-out: 120ms; --m-press: 90ms; --ease: cubic-bezier(.2,.8,.2,1);
+}
 html { background: #FFFFFF; }
 body { @apply bg-canvas text-fg font-sans antialiased; font-feature-settings: "tnum" 1; }
-:focus-visible { outline: 2px solid #6C2BD9; outline-offset: 2px; border-radius: 8px; }
-::selection { background: #E2D6FC; }
+:focus-visible { outline: 2px solid #1A4BE0; outline-offset: 2px; border-radius: 8px; }
+::selection { background: #D5DFFB; }
 
 @layer components {
-  .btn { @apply inline-flex min-h-[38px] items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:saturate-50; }
-  .btn-primary { @apply btn bg-purple text-white hover:bg-purpledark; }
-  .btn-dark { @apply btn bg-ink text-white hover:bg-[#2A2833]; }
-  .btn-quiet { @apply btn border border-line bg-surface text-fg hover:border-[#D6D4DE] hover:bg-raised; }
-  .btn-ghost { @apply btn text-muted hover:bg-raised hover:text-fg; }
-  .input { @apply w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-fg placeholder:text-muted/70 focus:border-purple focus:outline-none; }
-  .panel { @apply min-w-0 rounded-2xl border border-line bg-surface shadow-card; }
+  /* One button pair (solid look): a filled blue primary, a white secondary with a clear border.
+     Text actions are links, never a third button style. */
+  .btn { @apply inline-flex min-h-[40px] items-center justify-center gap-2 whitespace-nowrap rounded-sm border border-transparent px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60 disabled:saturate-50;
+    transition: background-color var(--m-out) var(--ease), color var(--m-out) var(--ease), border-color var(--m-out) var(--ease), transform var(--m-press) var(--ease); }
+  .btn-primary { @apply btn bg-blue text-white; }
+  .btn-dark { @apply btn-primary; }
+  .btn-quiet { @apply btn border-linestrong bg-surface text-fg; }
+  .btn-ghost { @apply inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap px-1 text-sm text-muted underline decoration-transparent underline-offset-4 disabled:opacity-60;
+    transition: color var(--m-out) var(--ease), text-decoration-color var(--m-out) var(--ease); }
+  .input { @apply w-full rounded-sm border border-line bg-surface px-3.5 py-2.5 text-sm text-fg placeholder:text-muted/70 focus:border-blue focus:outline-none; }
+  .panel { @apply min-w-0 rounded-lg border border-line bg-surface shadow-card; }
   .chip { @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium; }
-  .h1 { @apply font-display text-[30px] font-semibold leading-[1.15] tracking-[-0.02em]; }
-  .h2 { @apply font-display text-[17px] font-semibold tracking-[-0.01em]; }
+  .h1 { @apply font-display text-[32px] font-medium leading-[1.1] tracking-[-0.035em]; }
+  .h2 { @apply font-display text-[17px] font-medium tracking-[-0.015em]; }
   .label { @apply text-[13px] font-medium text-muted; }
   .muted { @apply text-muted; }
   .row { @apply flex items-center gap-4 border-b border-line px-5 py-3.5 last:border-b-0; }
+  .link { @apply underline decoration-linestrong underline-offset-4; transition: text-decoration-color var(--m-out) var(--ease); }
 }
 
-@keyframes pulse-ring { 0%, 100% { box-shadow: 0 0 0 3px #0C0B10, 0 0 0 5px rgba(185,160,250,0.45); } 50% { box-shadow: 0 0 0 3px #0C0B10, 0 0 0 9px rgba(185,160,250,0.15); } }
-.boarding { animation: pulse-ring 2.4s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .boarding { animation: none; } }
+/* The hover and press layer: buttons step up 1px and their fill moves 14% toward the ink,
+   a card that leads somewhere lifts 2px, links draw their underline. Fine pointers only. */
+@media (hover: hover) and (pointer: fine) {
+  .btn:not(:disabled):hover { transform: translateY(-1px); transition-duration: var(--m-in); }
+  .btn-primary:not(:disabled):hover { background-color: color-mix(in oklab, #1A4BE0 86%, #111111); }
+  .btn-quiet:not(:disabled):hover { background-color: color-mix(in oklab, #FFFFFF 94%, #111111); border-color: color-mix(in oklab, #111111 35%, transparent); }
+  .btn-ghost:not(:disabled):hover { color: #111111; text-decoration-color: currentColor; transition-duration: var(--m-in); }
+  .link:hover { text-decoration-color: currentColor; transition-duration: var(--m-in); }
+  a.panel, .panel.is-link { transition: transform 180ms var(--ease), border-color 180ms var(--ease), box-shadow 180ms var(--ease); }
+  a.panel:hover, .panel.is-link:hover { transform: translateY(-2px); border-color: #CFCFCF; box-shadow: 0 8px 24px rgba(17,17,17,0.08); }
+}
+.btn:not(:disabled):active { transform: translateY(1px) scale(.985); transition-duration: var(--m-press); }
+@media (pointer: coarse) { .btn, .btn-ghost { min-height: 44px; } }
+
+@keyframes pulse-ring { 0%, 100% { box-shadow: 0 0 0 3px #111111, 0 0 0 5px rgba(242,107,29,0.45); } 50% { box-shadow: 0 0 0 3px #111111, 0 0 0 9px rgba(242,107,29,0.15); } }
+.boarding { animation: pulse-ring 2.4s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .boarding { animation: none; }
+  .btn, .btn-ghost, .link, a.panel, .panel.is-link { transition: none !important; transform: none !important; }
+}

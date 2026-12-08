@@ -27,7 +27,7 @@ export default function CostsPage() {
         <Stat label="Per interview" value={usd(c.unit.per_interview)} note={c.unit.interviews ? `${c.unit.interviews} this month` : "no interviews yet"} />
       </div>
       <div className="mt-3 h-2 rounded-full bg-raised" aria-label={`${m.pct}% of the monthly cap`}>
-        <div className={clsx("h-2 rounded-full", m.on_track ? "bg-purple" : "bg-ink")} style={{ width: `${Math.min(100, m.pct)}%` }} />
+        <div className={clsx("h-2 rounded-full", m.on_track ? "bg-blue" : "bg-ink")} style={{ width: `${Math.min(100, m.pct)}%` }} />
       </div>
 
       <Section title="Last 30 days" note="AI spend per day">
@@ -35,7 +35,7 @@ export default function CostsPage() {
           <div className="flex h-40 items-end gap-1" role="img" aria-label="AI spend per day for the last 30 days">
             {c.daily.map((x) => (
               <div key={x.day} className="flex h-full min-w-0 flex-1 items-end" title={`${day(x.day)}: ${usd(x.usd)}`}>
-                <span className="block w-full rounded-t-[3px] bg-purple" style={{ height: `${(x.usd / maxDay) * 100}%`, minHeight: x.usd ? 2 : 0 }} />
+                <span className="block w-full rounded-t-[3px] bg-blue" style={{ height: `${(x.usd / maxDay) * 100}%`, minHeight: x.usd ? 2 : 0 }} />
               </div>
             ))}
           </div>
