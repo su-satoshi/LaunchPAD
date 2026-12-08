@@ -51,7 +51,7 @@ function SiteCard({ k, s, prefs }: { k: (typeof SITES)[number]; s?: SiteStats; p
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
         <button className="btn-quiet" onClick={() => scan.mutate()} disabled={!on || scan.isPending}><Search size={14} />Find hiring posts</button>
-        <button className="btn-ghost" onClick={() => login.mutate()}>Sign in</button>
+        <button className="btn-quiet" onClick={() => login.mutate()}>Sign in</button>
       </div>
     </div>
   );

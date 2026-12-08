@@ -130,6 +130,8 @@ def dashboard(db: Session) -> dict:
                   "upcoming": upcoming},
         "costs": {"month": costs["month"], "unit": costs["unit"], "top": costs["by_group"][:3]},
         "signals": {"week": len(sig_new), "drafted": sum(1 for x in sig_new if x.status == "drafted"),
+                    "open": db.scalar(select(func.count()).select_from(Signal).where(
+                        Signal.status.in_(("new", "drafted")))) or 0,
                     "top": [{"id": x.id, "company": x.company, "kind": x.kind, "score": x.score} for x in sig_new[:3]]},
         "grads": grads_soon[:5],
         "agencies_due": agencies_due,

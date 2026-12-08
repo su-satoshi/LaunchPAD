@@ -1,5 +1,6 @@
 "use client";
 import { Suspense, useEffect, useState } from "react";
+import SaveBar from "@/components/SaveBar";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -148,10 +149,13 @@ function ProfileTab() {
       </Section>
 
       <div className="mt-8 flex flex-wrap items-center gap-3">
-        <button className="btn-primary" onClick={() => save.mutate(advanced ? JSON.parse(raw) : m)} disabled={save.isPending}>Save profile</button>
         <button className="btn-ghost" onClick={() => setAdvanced(!advanced)}>{advanced ? "Hide" : "Edit everything"} (experience, skills, certificates)</button>
       </div>
       {advanced && <textarea className="input mt-3 min-h-[420px] font-[ui-monospace,monospace] text-xs" value={raw} onChange={(e) => setRaw(e.target.value)} spellCheck={false} />}
+      <SaveBar label="Save profile" saving={save.isPending}
+        dirty={advanced ? raw !== JSON.stringify(data.master, null, 2) : JSON.stringify(m) !== JSON.stringify(data.master)}
+        onReset={() => { setM(data.master); setRaw(JSON.stringify(data.master, null, 2)); }}
+        onSave={() => { try { save.mutate(advanced ? JSON.parse(raw) : m); } catch { toast.error("That text isn't valid JSON. Check the brackets and commas."); } }} />
     </div>
   );
 }
@@ -293,7 +297,7 @@ function PreferencesTab() {
           <Group key={c.key} c={c} onChange={(next) => { const cats = [...p.categories]; cats[i] = next; setP({ ...p, categories: cats }); }}
             onRemove={() => setP({ ...p, categories: p.categories.filter((_: any, j: number) => j !== i) })} />
         ))}</ul>
-        <p className="mt-2 text-xs text-muted">Changes apply from the next search. Press Save preferences at the bottom.</p>
+        <p className="mt-2 text-xs text-muted">Changes apply from the next search, once saved.</p>
       </Section>
 
       <Section title="Where" note="Jobs outside these places are left out (remote roles too, unless you include them).">
@@ -321,7 +325,7 @@ function PreferencesTab() {
           <Num label="Per company, per week" value={p.runner.company_weekly_cap} onChange={(n) => upd(["runner", "company_weekly_cap"], n)} />
           <Num label="Most per hour" value={p.runner.max_per_hour} onChange={(n) => upd(["runner", "max_per_hour"], n)} />
           <Num label="Forms for you, per day" value={p.runner.max_assisted_per_day} onChange={(n) => upd(["runner", "max_assisted_per_day"], n)} hint="Company sites that need you to submit (Workday, PageUp)" />
-          <Num label="Minimum fit (0 to 1)" value={p.runner.min_score} step={0.05} onChange={(n) => upd(["runner", "min_score"], n)} />
+          <Num label="Minimum match (%)" hint="Jobs scored below this are left out" value={Math.round(p.runner.min_score * 100)} step={5} onChange={(n) => upd(["runner", "min_score"], Math.min(100, Math.max(0, n)) / 100)} />
           <Num label="Ignore ads older than (days)" value={p.runner.max_job_age_days} onChange={(n) => upd(["runner", "max_job_age_days"], n)} />
           <label className="flex items-start gap-2 text-sm sm:col-span-3"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#6C2BD9]" checked={!!p.runner.email_without_asking} onChange={(e) => upd(["runner", "email_without_asking"], e.target.checked)} />
             <span>Send application emails without asking<span className="block text-xs text-muted">When an employer can only be applied to by email. Off: each one waits in Email for your approval. Only in live mode, within the daily email limit.</span></span></label>
@@ -346,13 +350,14 @@ function PreferencesTab() {
       <Section title="IT jobs">
         <div className="panel grid gap-5 p-5 sm:grid-cols-3">
           <Num label="IT jobs prepared per day" value={p.coach.daily_packs} onChange={(n) => upd(["coach", "daily_packs"], n)} />
-          <Num label="Minimum fit (0 to 1)" value={p.coach.min_score} step={0.05} onChange={(n) => upd(["coach", "min_score"], n)} />
+          <Num label="Minimum match (%)" hint="IT jobs scored below this aren't prepared" value={Math.round(p.coach.min_score * 100)} step={5} onChange={(n) => upd(["coach", "min_score"], Math.min(100, Math.max(0, n)) / 100)} />
           <Num label="Most years of experience asked" value={p.coach.max_years_required} onChange={(n) => upd(["coach", "max_years_required"], n)} />
           <div className="sm:col-span-3"><Field label="Subreddits for referral posts and hiring threads" hint="Comma separated, without r/">
             <input className="input" value={p.forums.subreddits.join(", ")} onChange={(e) => upd(["forums", "subreddits"], list(e.target.value))} /></Field></div>
         </div>
       </Section>
-      <button className="btn-primary mt-8" onClick={() => save.mutate()} disabled={save.isPending}>Save preferences</button>
+      <SaveBar label="Save preferences" saving={save.isPending} onSave={() => save.mutate()} onReset={() => setP(data)}
+        dirty={JSON.stringify({ ...p, categories: p.categories.map(({ _open, ...c }: any) => c) }) !== JSON.stringify(data)} />
     </div>
   );
 }

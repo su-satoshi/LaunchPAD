@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { ExternalLink, Image as ImageIcon } from "lucide-react";
 import { Empty, LaneSwitch, Loading, PageHead, Status, Tabs } from "@/components/ui";
+import FindJobs from "@/components/FindJobs";
 import { useLanes } from "@/lib/hooks";
 import { api, type QueueItem } from "@/lib/api";
 import { day, jobType, pay, time } from "@/lib/format";
@@ -120,7 +121,7 @@ function Inner() {
       <Tabs value={tab} onChange={(v) => { setTab(v); setOpen(null); }}
         tabs={[{ value: "today", label: "Today" }, { value: "needs", label: "Waiting for you" }, { value: "history", label: "Last 30 days" }]} />
       {isLoading ? <Loading /> : items.length === 0 ? (
-        <Empty>{tab === "needs" ? "Nothing is waiting for you." : tab === "today" ? "Nothing planned today yet. Plans fill after each search." : "No applications in the last 30 days."}</Empty>
+        <Empty action={tab === "today" ? <FindJobs /> : undefined}>{tab === "needs" ? "Nothing is waiting for you." : tab === "today" ? "Nothing planned today yet. Plans fill after each search." : "No applications in the last 30 days."}</Empty>
       ) : (
         <ul className="panel">{items.map((q) => <ItemRow key={q.id} q={q} open={open === q.id} onToggle={() => setOpen(open === q.id ? null : q.id)} />)}</ul>
       )}

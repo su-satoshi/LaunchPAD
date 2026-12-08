@@ -49,15 +49,15 @@ function Links({ onPick }: { onPick?: () => void }) {
     "/applications": data.waiting - data.checks, "/coach": data.packs.ready, "/checks": data.checks,
     "/social": Object.values(data.social).reduce((n, s) => n + s.drafts + s.new_replies, 0),
     "/inbox": data.email.inbox_pending + data.email.drafts, "/interview": data.coach.upcoming.length,
-    "/signals": data.signals?.drafted, "/grads": data.grads?.filter((g) => g.state === "open").length,
+    "/signals": data.signals?.open, "/grads": data.grads?.filter((g) => g.state === "open").length,
     "/agencies": data.agencies_due?.length,
   } : {};
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   return (
-    <nav aria-label="Main" className="flex flex-col gap-5">
+    <nav aria-label="Main" className="flex flex-col gap-4">
       {GROUPS.map((g) => (
         <div key={g.name}>
-          <p className="mb-1.5 px-3 text-[11px] font-medium text-white/40">{g.name}</p>
+          <p className="mb-1.5 px-3 text-[11px] font-medium text-white/55">{g.name}</p>
           <ul className="flex flex-col gap-0.5">
             {g.links.map((l) => {
               const on = active(l.href);
@@ -65,7 +65,7 @@ function Links({ onPick }: { onPick?: () => void }) {
               return (
                 <li key={l.href}>
                   <Link href={l.href} onClick={onPick} aria-current={on ? "page" : undefined}
-                    className={clsx("flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors",
+                    className={clsx("flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-1.5 lg:min-h-[36px] text-sm transition-colors",
                       on ? "bg-white/10 font-medium text-white" : "text-white/65 hover:bg-white/5 hover:text-white")}>
                     <l.icon size={17} className={on ? "text-purplesoft" : ""} aria-hidden="true" />
                     <span className="flex-1">{l.label}</span>
@@ -120,7 +120,7 @@ function Footer() {
   const live = data.mode === "live";
   const m = data.costs.month;
   return (
-    <div className="mt-auto flex flex-col gap-3">
+    <div className="flex flex-col gap-3">
       <PauseAll />
       <Link href="/settings?tab=connections" className="rounded-xl border border-white/10 px-3.5 py-3 hover:border-white/25">
         <p className="flex items-center gap-2 text-[13px] font-medium text-white">
@@ -144,10 +144,10 @@ export default function Nav() {
   useEffect(() => setOpen(false), [path]);
   return (
     <>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[244px] flex-col gap-7 overflow-y-auto bg-ink px-3 py-5 lg:flex">
-        <Link href="/" className="flex items-center gap-2.5 px-3 font-display text-[18px] font-semibold tracking-tight text-white"><Logo />LaunchPAD</Link>
-        <Links />
-        <Footer />
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[244px] flex-col gap-5 bg-ink px-3 py-5 lg:flex">
+        <Link href="/" className="flex shrink-0 items-center gap-2.5 px-3 font-display text-[18px] font-semibold tracking-tight text-white"><Logo />LaunchPAD</Link>
+        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 [scrollbar-width:thin]"><Links /></div>
+        <div className="shrink-0"><Footer /></div>
       </aside>
 
       <header className="sticky top-0 z-30 flex h-14 items-center gap-3 bg-ink px-4 lg:hidden">

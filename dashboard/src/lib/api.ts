@@ -90,7 +90,7 @@ export type Dashboard = {
   coach: { sessions_30d: number; avg_score: number | null; upcoming: Reminder[] };
   costs: { month: CostMonth; unit: CostUnit; top: { name: string; usd: number; calls: number }[] };
   insights: Insight[];
-  signals: { week: number; drafted: number; top: { id: number; company: string; kind: string; score: number }[] };
+  signals: { week: number; drafted: number; open: number; top: { id: number; company: string; kind: string; score: number }[] };
   grads: { id: number; name: string; state: string; days: number | null; opens?: string; closes?: string }[];
   agencies_due: string[]; season: string | null; paused: boolean;
 };

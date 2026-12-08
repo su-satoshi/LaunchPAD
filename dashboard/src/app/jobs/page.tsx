@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { SlidersHorizontal } from "lucide-react";
 import { Empty, Loading, PageHead, Tabs } from "@/components/ui";
+import FindJobs from "@/components/FindJobs";
 import { CompanyMark, RouteChip } from "@/components/JobRow";
 import { api, type Job } from "@/lib/api";
 import { ago, jobType, pay } from "@/lib/format";
@@ -68,7 +69,7 @@ function Inner() {
 
       <Tabs value={tab} onChange={setTab} tabs={[{ value: "ready", label: "Worth applying" }, { value: "applied", label: "Applied" },
         { value: "filtered", label: "Left out by rules" }, { value: "skipped", label: "Skipped or expired" }]} />
-      {isLoading ? <Loading /> : !data?.jobs.length ? <Empty>No jobs match.</Empty> : (
+      {isLoading ? <Loading /> : !data?.jobs.length ? <Empty action={<FindJobs />}>No jobs match these filters. Clear a filter, or search now.</Empty> : (
         <ul className="panel">
           {data.jobs.map((j) => (
             <li key={j.id} className="row items-start">
