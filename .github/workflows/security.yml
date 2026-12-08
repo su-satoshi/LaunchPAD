@@ -1,0 +1,64 @@
+name: Security scans
+
+# Static analysis on every push and pull request, plus weekly, with results in the
+# repository's Security tab (Code scanning). CodeQL follows data from where it enters
+# (HTTP requests, scraped pages, files) to where it is used; Semgrep adds pattern rules
+# from the Semgrep registry and Trail of Bits. Semgrep runs with --metrics=off.
+on:
+  push:
+    branches: [main, v2]
+  pull_request:
+  schedule:
+    - cron: "17 20 * * 0"   # Mondays 7:17am Melbourne time
+
+permissions:
+  contents: read
+
+jobs:
+  codeql:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          queries: security-extended
+          config: |
+            paths-ignore:
+              - .claude
+              - tests
+              - docs
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+        with:
+          category: /language:${{ matrix.language }}
+
+  semgrep:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    container:
+      image: semgrep/semgrep:latest   # pin by digest once the first run passes
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - name: Fetch Trail of Bits rules
+        run: git clone --depth 1 https://github.com/trailofbits/semgrep-rules /tmp/tob-rules
+      - name: Scan
+        run: >
+          semgrep scan --metrics=off --error
+          --config p/python --config p/typescript --config p/react --config p/secrets
+          --config p/owasp-top-ten --config /tmp/tob-rules/python
+          --exclude .claude --exclude tests --exclude docs
+          --sarif --output semgrep.sarif .
+      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+        if: always()
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
