@@ -123,9 +123,10 @@ def start():
             typer.echo("Installing dashboard packages (first run only)...")
             subprocess.run([npm, "install", "--no-fund", "--no-audit"], cwd=dash, check=True)  # noqa: S603
         build_id = dash / ".next" / "BUILD_ID"
-        stale = not build_id.exists() or any(
-            p.stat().st_mtime > build_id.stat().st_mtime
-            for root in ("src", "public") for p in (dash / root).rglob("*") if p.is_file())
+        watched = [p for root in ("src", "public") for p in (dash / root).rglob("*") if p.is_file()]
+        watched += [dash / n for n in ("package.json", "tailwind.config.ts", "next.config.js", "postcss.config.mjs")
+                    if (dash / n).exists()]
+        stale = not build_id.exists() or any(p.stat().st_mtime > build_id.stat().st_mtime for p in watched)
         if stale:
             typer.echo("Building the website (first run, or after an update)...")
             subprocess.run([npm, "install", "--no-fund", "--no-audit"], cwd=dash, check=True)  # noqa: S603
