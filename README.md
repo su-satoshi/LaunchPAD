@@ -60,15 +60,15 @@ ads first and never pads the day with weak matches.
 
 1. Install Google Chrome (and [Homebrew](https://brew.sh) if you don't have it).
 2. Double-click **Install LaunchPAD.command**. It installs everything, asks for your Anthropic API
-   key (typed into Terminal, saved only to `.env`), builds the website, and makes **LaunchPAD.app**
-   in Applications. The engine then runs in the background and starts again whenever you log in.
-3. Open **LaunchPAD** from Applications (drag it to the Dock). In Settings > Profile, upload your
-   resume and press **Optimise and start**.
+   key (typed into Terminal, saved only to `.env`) and builds the website.
+3. Double-click **Start LaunchPAD.command**. When it's ready, http://localhost:3000 opens in your
+   browser. Keep that Terminal window open while you use it; close it to stop. Nothing runs in the
+   background. In Settings > Profile, upload your resume and press **Optimise and start**.
 4. Settings > Connections: connect Gmail and phone alerts, and sign in once to LinkedIn, Seek,
    Indeed, Reddit and X in the LaunchPAD Chrome window.
 
 After an update, LaunchPAD rebuilds its website by itself on the next start.
-Stop the background engine: `./scripts/autostart-mac.sh remove`.
+To stop LaunchPAD, close the Terminal window that Start LaunchPAD opened.
 
 **Gmail:** Google Cloud Console → new project → enable the Gmail API → OAuth consent
 screen (External; publish it to *In production* so sign-in doesn't expire weekly) →
