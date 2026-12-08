@@ -1,11 +1,10 @@
 # LaunchPAD
 
-LaunchPAD finds jobs in Melbourne, applies to part-time and casual roles on the employer's own
-careers site, and prepares tailored applications for IT roles that I send myself. It runs on my
-Mac and is used through a website at http://localhost:3000. I built it for my own job search
-while studying a Master of Cybersecurity, so it doubles as a place where I made and tested
-security decisions on software that handles my credentials, my email and my personal details.
-I built it with Claude Code as my coding assistant.
+LaunchPAD is a self-hosted job-search assistant for the Melbourne market. It finds openings,
+filters them with rules before any AI is used, applies to part-time and casual roles on the
+employer's own careers site, and prepares tailored applications for IT roles that the user
+reviews and submits. It runs locally on macOS and is used through a web dashboard at
+http://localhost:3000. Credentials, email access and personal details stay on the machine.
 
 ## What it does
 
@@ -13,7 +12,7 @@ I built it with Claude Code as my coding assistant.
 |---|---|---|
 | Roles | Part-time and casual work outside IT (retail, hospitality, warehouse, data annotation, design) and IT volunteer roles | IT roles: part-time, casual, full-time, graduate programs, internships |
 | Daily | 30 to 50 applications, spread from 8am to 8pm | 5 to 10 prepared applications |
-| Who submits | LaunchPAD, on company careers sites; Workday and PageUp forms are prefilled for me to submit | Me, after reviewing the resume and cover letter it wrote |
+| Who submits | LaunchPAD, on company careers sites; Workday and PageUp forms are prefilled for the user to submit | The user, after reviewing the generated resume and cover letter |
 
 Around that core:
 
@@ -23,16 +22,16 @@ Around that core:
 - **Rules before AI.** Title, location, job type, pay ($30/hr floor outside IT), ad age, years
   of experience asked, and duplicates across boards. Most jobs stop here at no cost, and each
   keeps the reason it was left out.
-- **Scoring.** Claude Haiku scores the rest against my profile, ten jobs a call, through the
+- **Scoring.** Claude Haiku scores the rest against the user's profile, ten jobs a call, through the
   Batch API at half price for scheduled searches.
 - **Getting ahead of ads.** Business news is scanned for funding, new offices and acquisitions,
   which come before hiring; graduate intakes (APS, ASD, ASIO, Big 4, banks) have a calendar with
   reminders two weeks ahead; recruitment agencies get a profile update every few weeks.
 - **Outreach.** Referral posts, replies to hiring threads and cold emails. Each one is a draft
-  until I approve it, and an approval can be undone for 30 seconds.
+  until the user approves it, and an approval can be undone for 30 seconds.
 - **Inbox.** Gmail is read for interview invites, assessments, rejections and offers, which
   move applications along a pipeline board.
-- **Interview practice** with feedback, built from my profile and the job ad.
+- **Interview practice** with feedback, built from the profile and the job ad.
 
 ## Architecture
 
@@ -51,16 +50,15 @@ launchpad/   Python 3.12, FastAPI, APScheduler, SQLAlchemy + Alembic on SQLite.
 One Chrome profile holds the job-site sign-ins, and only one task uses it at a time. AI calls
 go through one client that records cost per task and stops at a monthly cap ($40 by default).
 
-## Security decisions
+## Security model
 
-The app holds an Anthropic API key, a Gmail login, signed-in browser sessions and a resume, and
-it reads untrusted web pages. These are the choices I made because of that:
+LaunchPAD holds an Anthropic API key, Gmail access, signed-in browser sessions and a resume,
+and it reads untrusted web pages. The controls below follow from that.
 
 - **Local only, and checked.** The API answers only requests whose Host and Origin are this
   machine. Every write needs a custom `X-LaunchPAD` header, which a cross-site form cannot send.
   The dashboard checks the Host header too, which closes DNS rebinding through its proxy
-  (found in a security review of this project: the proxy rewrote Host, so the API's check
-  alone was not enough).
+  (the proxy rewrites Host, so the API's check alone is not enough).
 - **Optional sign-in with two-factor.** scrypt password hashing, TOTP with recovery codes,
   lockout after failed attempts, and an HttpOnly, SameSite=Strict session cookie.
 - **Secrets in the macOS Keychain.** The API key and Gmail app password are written to the
@@ -74,42 +72,30 @@ it reads untrusted web pages. These are the choices I made because of that:
   signed-in browser or the HTTP client follows them.
 - **Outbound checks.** An email application is sent without asking only when the address
   belongs to the employer's domain. A post or reply is held back if it carries a phone number,
-  someone else's email address or a link that isn't mine, and each forum gets at most one post
+  someone else's email address or a link that isn't the user's own, and each forum gets at most one post
   every 21 days.
-- **No CAPTCHA solving.** A human check is handed to me with a phone alert.
+- **No CAPTCHA solving.** A human check is handed to the user with a phone alert.
 - **Content Security Policy** on the dashboard, and no raw HTML rendering (`dangerouslySetInnerHTML` is not used).
 
-## Quality
+## Testing and CI
 
-- 92 Python tests (pytest), including regression tests for bugs that reached my own install.
-  The fake Anthropic client in the tests accepts exactly the arguments the real SDK accepts,
-  after one unsupported argument broke every AI call on a real machine while the tests passed.
+- 92 Python tests (pytest), including regression tests in `tests/test_regressions.py`. The fake
+  Anthropic client accepts exactly the arguments the installed SDK accepts, so an unsupported
+  argument fails in tests rather than at runtime.
 - CI on every push: ruff (with the flake8-bandit security rules), pytest, pip-audit, a
   TypeScript check, the production build and npm audit.
 - Security scanning on every push and weekly: CodeQL (Python, TypeScript, GitHub Actions) and
   Semgrep (registry rules plus Trail of Bits' rules), reported in the repository's Security tab.
-- Third-party Claude Code skills used on this repository live in `.claude/skills/`, pinned to
+- Third-party Claude Code skills used for development live in `.claude/skills/`, pinned to
   a commit, with sources and licences in `THIRD_PARTY.md`. Every file of each was checked
   for hooks, network calls, credential access and hidden instructions before it was added.
 
-## What went wrong, and what changed
-
-- **Job titles were matched word for word.** "picker" did not match "Pickers" and "Storeman" was
-  on no list, so most jobs were left out. Matching now folds plurals and -er/-ing forms, and
-  jobs that were left out get a second look whenever the rules change; 161 came back on my data.
-- **A background service could not start.** macOS blocks background programs from the Desktop
-  folder, so the login item failed silently. LaunchPAD now runs in the foreground from one
-  double-click file.
-- **The browser lock.** A sign-in window held the browser until it was closed, and closing a
-  window on a Mac does not quit Chrome. Sign-ins are now detected from the site's sign-in cookie
-  (names only) and the window closes itself.
-
 ## Setup
 
-1. Install Google Chrome (and [Homebrew](https://brew.sh) if you don't have it).
-2. Double-click **Start LaunchPAD.command**. The first run installs what it needs, then opens
-   LaunchPAD in the browser. Keep that Terminal window open while using it; closing it stops
-   everything.
+1. Install Google Chrome, and [Homebrew](https://brew.sh) if it isn't installed.
+2. Double-click `Start LaunchPAD.command`. The first run installs what it needs, then opens
+   LaunchPAD in the browser. The Terminal window stays open while LaunchPAD runs; closing it
+   stops everything.
 3. The Set up page has five steps: Anthropic API key, resume, the usual application
    questions, Gmail (optional, with a Google app password) and a first search in test mode.
 
@@ -134,6 +120,8 @@ uv pip install -e ".[dev]"
 ruff check launchpad tests && pytest -q
 cd dashboard && npm run dev
 ```
+
+Release notes are in [CHANGELOG.md](CHANGELOG.md).
 
 Schema changes: edit `launchpad/db.py`, then
 `alembic revision --autogenerate -m "what changed"`. Migrations run on start.

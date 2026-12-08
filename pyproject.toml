@@ -1,6 +1,6 @@
 [project]
 name = "launchpad"
-version = "2.0.0"
+version = "2.1.0"
 description = "LaunchPAD v2: a paced job-application Runner and an IT career Coach, self-hosted"
 requires-python = ">=3.12,<3.14"
 dependencies = [
