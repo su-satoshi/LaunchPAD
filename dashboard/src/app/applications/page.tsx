@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { ExternalLink, Image as ImageIcon } from "lucide-react";
 import { Empty, LaneSwitch, Loading, PageHead, Status, Tabs } from "@/components/ui";
 import FindJobs from "@/components/FindJobs";
+import { SearchProgress } from "@/components/Search";
 import { useLanes } from "@/lib/hooks";
 import { api, type QueueItem } from "@/lib/api";
 import { day, jobType, pay, time } from "@/lib/format";
@@ -118,6 +119,7 @@ function Inner() {
         Applies to part-time, casual and IT volunteer jobs for you, spread through the day. At most one a day and
         three a week per company. CAPTCHAs and sign-ins go to Human check.
       </PageHead>
+      <SearchProgress />
       <Tabs value={tab} onChange={(v) => { setTab(v); setOpen(null); }}
         tabs={[{ value: "today", label: "Today" }, { value: "needs", label: "Waiting for you" }, { value: "history", label: "Last 30 days" }]} />
       {isLoading ? <Loading /> : items.length === 0 ? (

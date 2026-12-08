@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Chip, Empty, LaneSwitch, Loading, PageHead, Status, Tabs } from "@/components/ui";
+import { SearchProgress } from "@/components/Search";
 import { useLanes } from "@/lib/hooks";
 import { CompanyMark, JobMeta } from "@/components/JobRow";
 import { api, type Pack } from "@/lib/api";
@@ -30,6 +31,7 @@ export default function CoachPage() {
         For each good IT job, LaunchPAD writes a resume and cover letter just for that job, checks every line is true,
         and finds people who could refer you. You read them and apply.
       </PageHead>
+      <SearchProgress />
       <Tabs value={tab} onChange={setTab} tabs={[{ value: "ready", label: "Ready to apply" }, { value: "applied", label: "Applied" }, { value: "other", label: "Dismissed" }]} />
       {isLoading ? <Loading /> : !data?.length ? (
         <Empty action={<Link href="/jobs" className="text-sm underline">See all jobs found</Link>}>

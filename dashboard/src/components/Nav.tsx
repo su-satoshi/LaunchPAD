@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
+import { SearchBadge } from "@/components/Search";
 import { api, type Dashboard } from "@/lib/api";
 
 const GROUPS = [
@@ -121,6 +122,7 @@ function Footer() {
   const m = data.costs.month;
   return (
     <div className="flex flex-col gap-3">
+      <SearchBadge />
       <PauseAll />
       <Link href="/settings?tab=connections" className="rounded-md border border-white/10 px-3.5 py-3 hover:border-white/25">
         <p className="flex items-center gap-2 text-[13px] font-medium text-white">

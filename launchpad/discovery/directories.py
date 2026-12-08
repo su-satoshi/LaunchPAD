@@ -60,8 +60,6 @@ PRESET_SOURCES: list[dict] = [
     {"group": "Volunteering", "name": "SEEK Volunteer", "lanes": ["runner"],
      "url": "https://www.seekvolunteer.com.au/volunteering/search?keywords={q}&location=Melbourne",
      "queries": ["IT volunteer", "website volunteer", "cyber security volunteer"]},
-    {"group": "Volunteering", "name": "Volunteering Victoria (Volunteer Connect)", "lanes": ["runner"],
-     "url": "https://volunteerconnect.org.au/search?keywords={q}", "queries": ["IT", "technology"]},
     {"group": "Graduate and internships", "name": "Prosple", "lanes": ["coach"],
      "url": "https://au.prosple.com/search-jobs?keywords={q}"},
     {"group": "Graduate and internships", "name": "GradConnection", "lanes": ["coach"],
@@ -99,7 +97,15 @@ def board_directory(name: str, url: str, lanes: list[str], queries: list[str] | 
                      notes="job board search page" if not cfg.get("fixed") else "listing page")
 
 
+# Sources whose site has closed: switched off on existing installs, with the reason.
+RETIRED = {"Volunteering Victoria (Volunteer Connect)":
+           "Volunteer Connect has closed. Volunteering Victoria now points to SEEK Volunteer and GoVolunteer."}
+
+
 def seed_directories(db: Session) -> int:
+    for d in db.scalars(select(Directory).where(Directory.name.in_(list(RETIRED)))):
+        if d.enabled:
+            d.enabled, d.last_error = False, RETIRED[d.name]
     existing = {d.name for d in db.scalars(select(Directory))}
     added = 0
     for d in DEFAULT_DIRECTORIES:

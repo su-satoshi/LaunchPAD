@@ -51,11 +51,19 @@ def _db_job(fn):
     return run
 
 
-async def search_cycle() -> dict:
-    from launchpad.pipeline.run import run_search
-    res = await run_search()
-    await asyncio.to_thread(_db_job(_plan))
-    await asyncio.to_thread(_packs)
+async def search_cycle(manual: bool = False) -> dict:
+    from launchpad.pipeline.run import finish_status, run_search, search_status, set_phase
+    res = await run_search(keep_open=True, manual=manual)
+    if res.get("skipped"):
+        return res
+    try:
+        set_phase("planning")
+        await asyncio.to_thread(_db_job(_plan))
+        set_phase("planning", "Preparing your IT applications")
+        await asyncio.to_thread(_packs)
+    finally:
+        if search_status().get("running"):
+            finish_status()
     return res
 
 

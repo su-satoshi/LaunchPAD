@@ -7,6 +7,7 @@ import clsx from "clsx";
 import { Check, ExternalLink, Lock } from "lucide-react";
 import { Loading } from "@/components/ui";
 import { api } from "@/lib/api";
+import { FindJobsButton, SearchProgress } from "@/components/Search";
 
 type Setup = {
   anthropic_key: boolean; profile_ready: boolean; answers: number; secure_store: string;
@@ -230,7 +231,6 @@ function EmailStep({ s, back, next }: { s: Setup; back: () => void; next: () => 
 }
 
 function GoStep({ s, back }: { s: Setup; back: () => void }) {
-  const search = useMutation({ mutationFn: () => api.post("/search"), onSuccess: () => toast("Searching. Your dashboard fills up over the next few minutes.") });
   const items: [boolean, string][] = [[s.anthropic_key, "AI key"], [s.profile_ready, "Profile"], [s.answers >= 5, "Application answers"], [s.email.connected, "Gmail (optional)"]];
   return (
     <>
@@ -247,12 +247,12 @@ function GoStep({ s, back }: { s: Setup; back: () => void }) {
           </li>
         ))}
       </ul>
+      <SearchProgress className="mt-6" />
       <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-line pt-6">
         <button className="btn-ghost" onClick={back}>Back</button>
         <span className="flex-1" />
         <Link href="/" className="btn-ghost">Go to the dashboard</Link>
-        <button className="btn-primary" onClick={() => search.mutate()} disabled={!s.profile_ready || search.isPending}
-          title={s.profile_ready ? undefined : "Upload your resume first"}>Find jobs now</button>
+        {s.profile_ready ? <FindJobsButton label="Find jobs now" /> : <button className="btn-primary" disabled title="Upload your resume first">Find jobs now</button>}
       </div>
     </>
   );

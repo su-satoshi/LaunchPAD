@@ -101,7 +101,7 @@ def _parse(reply: str, n: int) -> list[dict]:
     return out
 
 
-def score_pending(db: Session, limit: int = 400) -> dict:
+def score_pending(db: Session, limit: int = 400, allow_batch: bool = True) -> dict:
     """Score jobs waiting in 'to_score'. Returns counts."""
     prefs = get_prefs(db)
     jobs = list(db.scalars(select(Job).where(Job.status == "to_score").order_by(Job.found_at.desc()).limit(limit)))
@@ -111,7 +111,7 @@ def score_pending(db: Session, limit: int = 400) -> dict:
     chunks = [jobs[i:i + CHUNK] for i in range(0, len(jobs), CHUNK)]
     s = get_settings()
 
-    if s.ai_use_batch and len(jobs) >= BATCH_MIN:
+    if allow_batch and s.ai_use_batch and len(jobs) >= BATCH_MIN:
         try:
             requests = []
             for n, chunk in enumerate(chunks):

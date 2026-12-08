@@ -99,7 +99,7 @@ def _get_client():
         if _client is None:
             key = get_settings().anthropic_api_key
             if not key:
-                raise AIUnavailable("ANTHROPIC_API_KEY is not set in .env")
+                raise AIUnavailable("No Anthropic API key yet. Add one on the Set up page (step 1).")
             import anthropic
             _client = anthropic.Anthropic(api_key=key, timeout=anthropic.Timeout(120.0, connect=10.0),
                                           max_retries=3)
@@ -190,13 +190,46 @@ def build_params(tier: str, prompt: str, *, system: str | None = None, cached_co
     sys_blocks = _system_blocks(system, cached_context)
     if sys_blocks:
         params["system"] = sys_blocks
-    if temperature is not None:
-        params["temperature"] = temperature
-    return params
+    # temperature is accepted for older call sites but not sent: current models and this SDK
+    # version don't take sampling settings, and sending one fails every call.
+    return {k: v for k, v in params.items() if k in _create_params()}
+
+
+_CREATE_PARAMS: frozenset[str] | None = None
+
+
+def _create_params() -> frozenset[str]:
+    """The arguments messages.create() accepts in the installed SDK (so a stray one can't break calls)."""
+    global _CREATE_PARAMS
+    if _CREATE_PARAMS is None:
+        try:
+            import inspect
+
+            import anthropic
+            _CREATE_PARAMS = frozenset(inspect.signature(anthropic.resources.Messages.create).parameters) - {"self"}
+        except Exception:  # noqa: BLE001
+            _CREATE_PARAMS = frozenset({"model", "max_tokens", "messages", "system", "metadata", "stop_sequences"})
+    return _CREATE_PARAMS
 
 
 def _text(resp) -> str:
     return "".join(getattr(b, "text", "") for b in (resp.content or []))
+
+
+def _friendly(e: Exception) -> str:
+    """Say what went wrong in words that tell you what to do."""
+    import anthropic
+    if isinstance(e, anthropic.AuthenticationError):
+        return "Anthropic didn't accept your API key. Add a new one on the Set up page."
+    if isinstance(e, anthropic.PermissionDeniedError):
+        return "Your Anthropic key can't use this model. Check your plan and billing in the Console."
+    if isinstance(e, anthropic.RateLimitError):
+        return "Anthropic is rate-limiting requests. LaunchPAD will try again shortly."
+    if isinstance(e, (anthropic.APIConnectionError, anthropic.APITimeoutError)):
+        return "Couldn't reach Anthropic. Check your internet connection."
+    if isinstance(e, anthropic.BadRequestError) and "credit" in str(e).lower():
+        return "Your Anthropic account is out of credit. Top it up in the Console."
+    return f"The AI request failed: {str(e)[:200]}"
 
 
 def ask(task: str, prompt: str, *, tier: str = "fast", system: str | None = None,
@@ -210,7 +243,7 @@ def ask(task: str, prompt: str, *, tier: str = "fast", system: str | None = None
     except (AIBudgetExceeded, AIUnavailable):
         raise
     except Exception as e:
-        raise AIUnavailable(f"AI call failed ({task}): {e}") from e
+        raise AIUnavailable(_friendly(e)) from e
     _record(task, params["model"], getattr(resp, "usage", None))
     return _text(resp)
 

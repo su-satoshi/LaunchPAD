@@ -56,3 +56,5 @@ body { @apply bg-canvas text-fg font-sans antialiased; font-feature-settings: "t
   .boarding { animation: none; }
   .btn, .btn-ghost, .link, a.panel, .panel.is-link { transition: none !important; transform: none !important; }
 }
+
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }

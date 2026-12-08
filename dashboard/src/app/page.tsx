@@ -2,12 +2,12 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import toast from "react-hot-toast";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ArrowUpRight, RefreshCw } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import TodayStrip from "@/components/TodayStrip";
 import SetupChecklist from "@/components/Checklist";
+import { FindJobsButton, SearchProgress } from "@/components/Search";
 import { Bar, Loading, Stat, Toggle } from "@/components/ui";
 import { api, type Dashboard, type Today } from "@/lib/api";
 import { day, time } from "@/lib/format";
@@ -46,11 +46,6 @@ export default function DashboardPage() {
   const { data: t } = useQuery({
     queryKey: ["today"], queryFn: () => api.get<Today>("/today"),
     refetchInterval: (s) => ((s.state.data as Today | undefined)?.search.running ? 4000 : 30_000),
-  });
-  const search = useMutation({
-    mutationFn: () => api.post<{ started: boolean }>("/search"),
-    onSuccess: (r) => { toast(r.started ? "Searching now" : "A search is already running"); qc.invalidateQueries({ queryKey: ["today"] }); },
-    onError: (e: Error) => toast.error(e.message),
   });
   if (isLoading || !d) return <Loading />;
 
@@ -92,13 +87,11 @@ export default function DashboardPage() {
           <div className="mt-7"><TodayStrip items={t.queue} /></div>
         )}
         <div className="mt-6 flex flex-wrap gap-2.5">
-          <button className="btn-primary" onClick={() => search.mutate()} disabled={t?.search.running || search.isPending}>
-            <RefreshCw size={15} className={t?.search.running ? "animate-spin" : ""} aria-hidden="true" />
-            {t?.search.running ? `Searching ${t.search.stage || ""}` : "Find new jobs"}
-          </button>
+          <FindJobsButton />
           {d.checks > 0 && <Link href="/checks" className="btn border border-white/20 text-white hover:bg-white/10">{d.checks} human check{d.checks > 1 ? "s" : ""} to solve</Link>}
         </div>
       </section>
+      <SearchProgress className="mt-6" />
 
       {/* headline numbers */}
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">

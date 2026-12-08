@@ -127,6 +127,8 @@ async def lifespan(app: FastAPI):
         from launchpad.coach import agencies, grads
         grads.seed(db)
         agencies.seed(db)
+        from launchpad.pipeline.run import recheck_filtered
+        recheck_filtered(db)                 # upgrades job groups, then gives left-out jobs another look
     finally:
         db.close()
     scheduler.start()

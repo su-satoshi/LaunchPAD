@@ -147,8 +147,11 @@ async def kickoff(runner: bool = True, coach: bool = True) -> None:
         _set("profile", "done", "built from your resume" if need_build else "")
 
         _set("optimise", "running")
-        res = await asyncio.to_thread(optimise_profile)
-        _set("optimise", "done", "; ".join(res.get("notes", [])[:3]) if res.get("changed") else "no changes needed")
+        try:                                       # nice to have: never stops the search
+            res = await asyncio.to_thread(optimise_profile)
+            _set("optimise", "done", "; ".join(res.get("notes", [])[:3]) if res.get("changed") else "no changes needed")
+        except Exception as e:  # noqa: BLE001
+            _set("optimise", "failed", f"{e}. Skipped; the rest carries on.")
 
         _set("lanes", "running")
         db = SessionLocal()
@@ -161,7 +164,7 @@ async def kickoff(runner: bool = True, coach: bool = True) -> None:
 
         _set("search", "running")
         from launchpad.pipeline.run import run_search
-        found = await run_search()
+        found = await run_search(manual=True)
         _set("search", "done", f"{(found or {}).get('new', 0)} new jobs" if isinstance(found, dict) else "")
 
         _set("plan", "running")
@@ -176,8 +179,11 @@ async def kickoff(runner: bool = True, coach: bool = True) -> None:
         _set("packs", "running")
         if coach:
             from launchpad.coach.packs import build_daily_packs
-            packs = await asyncio.to_thread(build_daily_packs)
-            _set("packs", "done", f"{(packs or {}).get('built', 0)} IT jobs prepared")
+            try:
+                packs = await asyncio.to_thread(build_daily_packs)
+                _set("packs", "done", f"{(packs or {}).get('built', 0)} IT jobs prepared")
+            except Exception as e:  # noqa: BLE001
+                _set("packs", "failed", str(e))
         else:
             _set("packs", "done", "IT jobs off")
     except Exception as e:
@@ -188,4 +194,4 @@ async def kickoff(runner: bool = True, coach: bool = True) -> None:
         finally:
             db.close()
         stage = next((s for s in STEPS if steps.get(s, {}).get("state") == "running"), "search")
-        _set(stage, "failed", f"{type(e).__name__}: {e}")
+        _set(stage, "failed", str(e))

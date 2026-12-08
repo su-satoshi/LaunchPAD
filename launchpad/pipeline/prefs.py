@@ -99,45 +99,55 @@ DEFAULT_PREFS: dict[str, Any] = {
                     "information security", "infosec", "grc", "governance risk", "security engineer",
                     "incident response", "threat", "vulnerability", "penetration tester", "pentester",
                     "devsecops", "cyber graduate", "security graduate", "security intern", "cyber intern",
-                    "identity and access", "iam analyst", "security consultant", "detection engineer"],
+                    "identity and access", "iam analyst", "security consultant", "detection engineer",
+                    "soc", "security operations analyst", "cyber analyst", "siem", "blue team", "detection",
+                    "risk analyst", "compliance analyst", "intelligence analyst"],
          "queries": ["cyber security graduate", "SOC analyst", "junior security analyst", "cyber security intern",
                      "GRC analyst graduate", "security operations centre"]},
         {"key": "it_support", "label": "IT support and service desk", "lane": "coach", "enabled": True,
          "variant": "it",
          "titles": ["it support", "service desk", "help desk", "helpdesk", "desktop support", "technical support",
                     "it technician", "it officer", "it analyst", "end user support", "field technician",
-                    "it graduate", "it intern", "it trainee", "support engineer", "level 1", "l1 support"],
+                    "it graduate", "it intern", "it trainee", "support engineer", "level 1", "l1 support",
+                    "ict support", "ict officer", "ict technician", "it coordinator", "it administrator", "desktop engineer", "endpoint", "end user", "service support analyst", "support analyst", "deskside", "technology assistant", "it assistant",
+                    "product support", "support representative", "service operations", "telecommunications technician", "technology graduate"],
          "queries": ["IT support", "service desk analyst", "help desk", "IT graduate", "desktop support"]},
         {"key": "infra", "label": "Systems, networks and cloud", "lane": "coach", "enabled": True, "variant": "it",
          "titles": ["system administrator", "systems administrator", "sysadmin", "network administrator",
                     "network engineer", "network technician", "cloud support", "cloud engineer", "noc engineer",
-                    "infrastructure engineer", "systems engineer", "microsoft 365", "azure administrator"],
+                    "infrastructure engineer", "systems engineer", "microsoft 365", "azure administrator",
+                    "ict engineer", "systems analyst", "infrastructure", "noc", "network support", "business systems", "systems support", "it operations"],
          "queries": ["junior system administrator", "graduate network engineer", "cloud support associate",
                      "NOC analyst"]},
         {"key": "supermarket", "label": "Supermarket and night fill", "lane": "runner", "enabled": True,
          "variant": "retail",
          "titles": ["night fill", "nightfill", "store team member", "team member", "stock replenishment",
                     "online shopper", "personal shopper", "online fulfilment", "checkout", "cashier",
-                    "deli", "produce assistant", "grocery"],
+                    "deli", "produce assistant", "grocery",
+                    "bakery assistant", "online personal shopper"],
          "queries": ["casual night fill", "casual team member supermarket", "casual online shopper"]},
         {"key": "retail", "label": "Retail sales", "lane": "runner", "enabled": True, "variant": "retail",
          "titles": ["retail assistant", "sales assistant", "store associate", "shop assistant", "sales associate",
-                    "retail sales", "visual merchandiser", "retail team member", "store assistant"],
+                    "retail sales", "visual merchandiser", "retail team member", "store assistant",
+                    "client advisor", "client adviser", "retail associate", "sales consultant", "store team", "brand ambassador", "promotions", "in store sampling", "instore sampling", "merchandiser", "pharmacy assistant"],
          "queries": ["casual retail assistant", "part time sales assistant", "casual visual merchandiser"]},
         {"key": "customer_service", "label": "Customer service and call centre", "lane": "runner", "enabled": True,
          "variant": "retail",
          "titles": ["customer service", "customer experience", "customer support", "contact centre",
-                    "call centre", "customer care", "receptionist", "front desk", "client service"],
+                    "call centre", "customer care", "receptionist", "front desk", "client service",
+                    "guest services", "booking officer", "administration assistant", "admin assistant", "office assistant", "concierge"],
          "queries": ["part time customer service", "casual customer service", "casual receptionist"]},
         {"key": "hospitality", "label": "Cafes and hospitality", "lane": "runner", "enabled": True,
          "variant": "retail",
          "titles": ["barista", "waiter", "waitress", "kitchen hand", "food and beverage", "front of house",
-                    "all rounder", "bartender", "bar attendant", "café", "cafe", "host", "food runner"],
+                    "all rounder", "bartender", "bar attendant", "café", "cafe", "host", "food runner",
+                    "cook", "chef", "kitchen", "sandwich", "food prep", "crew member", "housekeeper", "housekeeping", "room attendant", "cleaner", "event staff", "bar staff", "dishwasher", "catering"],
          "queries": ["casual barista", "casual front of house", "casual all rounder cafe"]},
         {"key": "warehouse", "label": "Warehouse and cold storage", "lane": "runner", "enabled": True,
          "variant": "warehouse",
          "titles": ["warehouse", "picker", "packer", "storeperson", "store person", "order picker", "dispatch",
-                    "despatch", "cold storage", "freezer", "inventory", "forklift", "logistics assistant"],
+                    "despatch", "cold storage", "freezer", "inventory", "forklift", "logistics assistant",
+                    "storeman", "storewoman", "pick pack", "pick packer", "labourer", "factory hand", "process worker", "unloader", "container unloading", "forklift driver", "delivery driver", "picking", "fulfilment", "fulfillment", "stock handler", "warehouse assistant"],
          "queries": ["casual warehouse", "casual picker packer", "casual cold storage", "casual storeperson"]},
         {"key": "data_annotation", "label": "Data annotation and AI training", "lane": "runner", "enabled": True,
          "variant": "annotation",
@@ -167,14 +177,46 @@ def _merge(base: dict, override: dict) -> dict:
     return out
 
 
+PREFS_VERSION = 2
+_OLD_KEYS = {"it": "it_support", "design": "graphic_design"}      # groups renamed when they were split
+
+
+def _upgrade(stored: dict) -> dict:
+    """Bring saved job groups up to date: split old broad groups, add new groups and new default titles.
+    Your own extra titles and your on/off choices are kept."""
+    if (stored or {}).get("_version", 1) >= PREFS_VERSION or "categories" not in (stored or {}):
+        return stored
+    old = {c.get("key"): c for c in stored.get("categories", []) if isinstance(c, dict)}
+    defaults = {c["key"]: c for c in DEFAULT_PREFS["categories"]}
+    known_titles = {t for c in DEFAULT_PREFS["categories"] for t in c["titles"]}
+    cats = []
+    for key, d in defaults.items():
+        c = copy.deepcopy(d)
+        mine = old.get(key) or next((old[o] for o, n in _OLD_KEYS.items() if n == key and o in old), None)
+        if mine:
+            c["enabled"] = mine.get("enabled", True)
+            c["titles"] += [t for t in mine.get("titles", []) if t not in c["titles"] and t not in known_titles]
+            c["queries"] += [q for q in mine.get("queries", []) if q not in c["queries"]]
+        cats.append(c)
+    for key, c in old.items():                       # groups you made yourself stay as they are
+        if key not in defaults and key not in _OLD_KEYS:
+            cats.append(c)
+    return {**stored, "categories": cats, "_version": PREFS_VERSION}
+
+
 def get_prefs(db: Session) -> dict[str, Any]:
     row = db.get(Preferences, 1)
-    return _merge(DEFAULT_PREFS, row.data if row else {})
+    data = row.data if row else {}
+    up = _upgrade(data)
+    if row and up is not data:
+        row.data = up
+        db.commit()
+    return _merge(DEFAULT_PREFS, up)
 
 
 def save_prefs(db: Session, data: dict[str, Any]) -> dict[str, Any]:
     row = db.get(Preferences, 1)
-    merged = _merge(DEFAULT_PREFS, data)
+    merged = _merge(DEFAULT_PREFS, {**data, "_version": PREFS_VERSION})
     if row:
         row.data = merged
     else:

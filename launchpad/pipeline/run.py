@@ -35,13 +35,36 @@ from launchpad.util import utcnow
 logger = logging.getLogger(__name__)
 _lock = asyncio.Lock()
 _status: dict = {"running": False, "stage": "", "started_at": None, "last": None}
+# Phases a search goes through, in order; the website shows them as steps.
+PHASES = [("sources", "Searching job sites"), ("reading", "Reading the full ads"), ("scoring", "Scoring fit"),
+          ("routes", "Finding where to apply"), ("planning", "Planning today's applications")]
+
+
+def _reset_status() -> None:
+    _status.update(running=True, stage="searching", phase="sources", started_at=utcnow().isoformat(),
+                   finished_at=None, source="", query="", source_index=0, source_total=0,
+                   counts={"found": 0, "new": 0, "filtered": 0, "to_score": 0}, sources=[])
+
+
+def set_phase(phase: str, stage: str = "") -> None:
+    _status.update(phase=phase, stage=stage or dict(PHASES).get(phase, phase))
+
+
+def finish_status(totals: dict | None = None) -> None:
+    if totals is not None:
+        _status["last"] = totals
+    _status.update(running=False, stage="", phase="done", finished_at=utcnow().isoformat())
 
 QUERIES_PER_DIRECTORY_PER_RUN = 3
 LOCATION = "Melbourne, VIC"
 
 
 def search_status() -> dict:
-    return dict(_status)
+    out = dict(_status)
+    out["phases"] = [{"key": k, "label": label} for k, label in PHASES]
+    out["counts"] = dict(_status.get("counts") or {})
+    out["sources"] = list(_status.get("sources") or [])[-12:]
+    return out
 
 
 def _queries_for(d: Directory, prefs: dict) -> list[str]:
@@ -124,12 +147,13 @@ async def _hydrate(job: Job, client) -> None:
     job.score_detail = {}
 
 
-async def run_search(directory_ids: list[int] | None = None) -> dict:
-    """Run one search cycle. Concurrent calls are skipped."""
+async def run_search(directory_ids: list[int] | None = None, keep_open: bool = False, manual: bool = False) -> dict:
+    """Run one search cycle. Concurrent calls are skipped. keep_open: the caller finishes the status."""
     if _lock.locked():
         return {"skipped": "a search is already running"}
     async with _lock:
-        _status.update(running=True, stage="searching", started_at=utcnow().isoformat())
+        _reset_status()
+        finished = False
         totals = {"found": 0, "new": 0, "filtered": 0, "to_score": 0, "errors": []}
         db = SessionLocal()
         try:
@@ -138,11 +162,14 @@ async def run_search(directory_ids: list[int] | None = None) -> dict:
                                         Directory.kind != "platform")
             if directory_ids:
                 q = q.where(Directory.id.in_(directory_ids))
-            for d in db.scalars(q):
+            dirs = list(db.scalars(q))
+            _status["source_total"] = len(dirs)
+            for i, d in enumerate(dirs, 1):
                 queries = _rotate(db, d, _queries_for(d, prefs))
                 count, err = 0, ""
+                _status.update(source_index=i, source=d.name)
                 for query in queries:
-                    _status["stage"] = f"{d.name}: {query or 'all openings'}"
+                    _status.update(stage=f"{d.name}: {query or 'all openings'}", query=query or "all openings")
                     try:
                         raws = await fetch_directory(d.kind, d.config, d.name, query, LOCATION)
                     except Exception as e:
@@ -157,14 +184,17 @@ async def run_search(directory_ids: list[int] | None = None) -> dict:
                             totals["new"] += 1
                             if job.status == "filtered":
                                 totals["filtered"] += 1
+                    _status["counts"].update(found=totals["found"], new=totals["new"], filtered=totals["filtered"])
                     db.commit()
                     await asyncio.sleep(2)               # gentle on every site
                 d.last_run_at, d.last_count, d.last_error = utcnow(), count, err
+                _status["sources"].append({"name": d.name, "new": count, "error": bool(err)})
                 if err:
                     totals["errors"].append(f"{d.name}: {err}")
                 db.commit()
 
-            _status["stage"] = "reading full ads"
+            set_phase("reading")
+            totals["rechecked"] = recheck_filtered(db)
             todo = list(db.scalars(select(Job).where(Job.status == "to_hydrate").limit(300)))
             async with http_client() as client:
                 sem = asyncio.Semaphore(4)
@@ -185,14 +215,16 @@ async def run_search(directory_ids: list[int] | None = None) -> dict:
                     if j.lane == "runner" and j.ats in AUTO_APPLY_ATS:
                         j.score_detail = {**(j.score_detail or {}), "auto_apply": True}
             db.commit()
+            _status["counts"].update(filtered=totals["filtered"], to_score=totals["to_score"])
 
-            _status["stage"] = "scoring"
+            set_phase("scoring")
             from launchpad.pipeline.score import score_pending
             try:
-                totals["score"] = score_pending(db)
+                totals["score"] = score_pending(db, allow_batch=not manual)   # you're watching: score now
             except Exception as e:
-                totals["errors"].append(f"scoring: {e}")
-            _status["stage"] = "finding where to apply (company sites and emails)"
+                totals["errors"].append("Scoring skipped: add your Anthropic API key on the Set up page"
+                                        if "API key" in str(e) else f"Scoring: {e}")
+            set_phase("routes")
             from launchpad.discovery.route import resolve_pending
             try:
                 totals["routes"] = await resolve_pending(db)
@@ -203,10 +235,38 @@ async def run_search(directory_ids: list[int] | None = None) -> dict:
                                                                                       if k != "errors"})
             db.commit()
             _status["last"] = totals
+            finished = True
             return totals
         finally:
             db.close()
-            _status.update(running=False, stage="")
+            if not keep_open or not finished:
+                finish_status()
+
+
+def recheck_filtered(db: Session) -> int:
+    """Give jobs left out by the title or location rules another look with your current preferences
+    (after you add titles or places, or when the matching improves). Returns how many came back."""
+    from launchpad.pipeline.filter import full_filter, prefilter
+    prefs = get_prefs(db)
+    back = 0
+    q = select(Job).where(Job.status == "filtered", Job.applied_at.is_(None))
+    for j in db.scalars(q.limit(5000)):
+        reason = j.filter_reason or ""
+        if not (reason.startswith("title outside") or reason.startswith("location")):
+            continue
+        if prefilter(j, prefs):
+            continue
+        if not (j.description or "").strip():
+            j.status, j.filter_reason = "to_hydrate", ""
+        else:
+            r = full_filter(j, prefs)
+            j.status, j.filter_reason = ("filtered", r) if r else ("to_score", "")
+        back += j.status != "filtered"
+    db.commit()
+    if back:
+        log_event(db, "search", f"{back} jobs came back after a second look with your current job groups")
+        db.commit()
+    return back
 
 
 def expire_stale(db: Session) -> int:

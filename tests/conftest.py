@@ -31,6 +31,13 @@ class FakeAI:
         self.replies.extend(texts)
 
     def _create(self, **kw):
+        # Accept exactly what the real SDK accepts, so an unsupported argument fails here, not on your Mac.
+        import inspect
+
+        import anthropic
+        allowed = set(inspect.signature(anthropic.resources.Messages.create).parameters) - {"self"}
+        bad = set(kw) - allowed
+        assert not bad, f"messages.create() would reject {sorted(bad)}"
         self.calls.append(kw)
         text = self.replies.pop(0) if self.replies else "{}"
         if callable(text):

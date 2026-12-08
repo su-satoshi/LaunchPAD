@@ -1,7 +1,10 @@
 "use client";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import toast from "react-hot-toast";
+import Link from "next/link";
+import { SearchProgress } from "@/components/Search";
 import { SlidersHorizontal } from "lucide-react";
 import { Empty, Loading, PageHead, Tabs } from "@/components/ui";
 import FindJobs from "@/components/FindJobs";
@@ -10,8 +13,9 @@ import { api, type Job } from "@/lib/api";
 import { ago, jobType, pay } from "@/lib/format";
 import { usePrefs } from "@/lib/hooks";
 
-type Tab = "ready" | "filtered" | "skipped" | "applied";
-const STATUS: Record<Tab, string> = { ready: "ready,queued,pack", filtered: "filtered", skipped: "skipped,expired", applied: "applied" };
+type Tab = "ready" | "waiting" | "filtered" | "skipped" | "applied";
+const STATUS: Record<Tab, string> = { ready: "ready,queued,pack", waiting: "to_hydrate,to_score,scoring", filtered: "filtered",
+  skipped: "skipped,expired", applied: "applied" };
 const TYPES = [["", "Any type"], ["casual", "Casual"], ["part_time", "Part-time"], ["full_time", "Full-time"], ["graduate", "Graduate"],
   ["internship", "Internship"], ["contract", "Contract"], ["volunteer", "Volunteer"]];
 
@@ -24,7 +28,14 @@ function useDebounced<T>(v: T, ms = 350) {
 function Inner() {
   const params = useSearchParams();
   const prefs = usePrefs();
-  const [tab, setTab] = useState<Tab>("ready");
+  const qc = useQueryClient();
+  const [tab, setTab] = useState<Tab>(((params.get("tab") as Tab) || "ready"));
+  const counts = useQuery({ queryKey: ["jobs", "counts"], queryFn: () => api.get<Record<Tab, number>>("/jobs/counts"), refetchInterval: 15_000 });
+  const scoreNow = useMutation({
+    mutationFn: () => api.post<{ started: boolean; waiting: number }>("/jobs/score-now"),
+    onSuccess: (r) => { toast(r.started ? `Scoring ${r.waiting} jobs now. They move to Worth applying as they're done.` : "Nothing is waiting for a score."); setTimeout(() => qc.invalidateQueries({ queryKey: ["jobs"] }), 20_000); },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const [f, setF] = useState({ q: params.get("q") ?? "", location: "", payMin: "", payMax: "", lane: "", type: "" });
   const df = useDebounced(f);
   const qs = new URLSearchParams({ status: STATUS[tab], limit: "200" });
@@ -67,8 +78,21 @@ function Inner() {
         {(f.payMin || f.payMax) && <p className="mt-2 text-xs text-muted">Pay filters only show jobs that state their pay.</p>}
       </div>
 
-      <Tabs value={tab} onChange={setTab} tabs={[{ value: "ready", label: "Worth applying" }, { value: "applied", label: "Applied" },
+      <SearchProgress />
+      <Tabs value={tab} onChange={setTab} tabs={[{ value: "ready", label: "Worth applying", count: counts.data?.ready },
+        { value: "waiting", label: "Waiting for a score", count: counts.data?.waiting }, { value: "applied", label: "Applied" },
         { value: "filtered", label: "Left out by rules" }, { value: "skipped", label: "Skipped or expired" }]} />
+      {tab === "waiting" && (counts.data?.waiting ?? 0) > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-md border border-line bg-raised px-4 py-3 text-sm">
+          <span className="min-w-0 flex-1">These passed your rules and are waiting for the AI to score how well they fit you.
+            Scheduled searches score overnight at half price; you can score them now instead.</span>
+          <button className="btn-primary" onClick={() => scoreNow.mutate()} disabled={scoreNow.isPending}>Score them now</button>
+        </div>
+      )}
+      {tab === "filtered" && (
+        <p className="mb-4 text-sm text-muted">Each job shows the rule that left it out. To let more through, add job titles or places in{" "}
+          <Link href="/settings?tab=preferences" className="link">Preferences</Link>. Jobs here get a second look whenever you save.</p>
+      )}
       {isLoading ? <Loading /> : !data?.jobs.length ? <Empty action={<FindJobs />}>No jobs match these filters. Clear a filter, or search now.</Empty> : (
         <ul className="panel">
           {data.jobs.map((j) => (

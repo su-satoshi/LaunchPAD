@@ -227,8 +227,11 @@ def _ai_extract(instruction: str, page_text: str, links: list[dict], schema: typ
     prompt = (f"{instruction}\n\nReturn ONLY JSON matching this JSON schema:\n"
               f"{json.dumps(schema.model_json_schema())}\n\n{UNTRUSTED_NOTE}\n\n"
               f"<PAGE>\n{page_text}\n</PAGE>\n\n<PAGE_LINKS>\n{link_lines}\n</PAGE_LINKS>")
+    from launchpad.ai import AIBudgetExceeded, AIUnavailable
     try:
         return schema.model_validate(ask_json("browser_extract", prompt, tier="fast", max_tokens=4000))
+    except (AIUnavailable, AIBudgetExceeded):
+        raise                       # the source shows this as its error instead of quietly finding nothing
     except Exception as e:
         logger.warning(f"page extraction failed: {e}")
         return None
@@ -240,10 +243,11 @@ async def open_for_login(url: str, max_minutes: int = 15) -> None:
     """Open the LaunchPAD profile visibly on `url`; returns when you close the window (or after max_minutes)."""
     async with BrowserAgent(headless=False) as agent:
         await agent.goto(url)
-        try:
-            await asyncio.wait_for(agent.context.wait_for_event("close", timeout=0), timeout=max_minutes * 60)
-        except (TimeoutError, Exception):
-            pass
+        # Chrome on a Mac keeps running after its last window closes, so wait for "no pages left"
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + max_minutes * 60
+        while loop.time() < deadline and agent.context is not None and agent.context.pages:  # noqa: ASYNC110 - polling the page list is the point
+            await asyncio.sleep(2)
 
 
 def browser_status() -> dict:

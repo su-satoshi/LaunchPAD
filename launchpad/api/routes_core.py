@@ -1,6 +1,7 @@
 """Today, jobs, search, insights, activity, files."""
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from launchpad import __version__
 from launchpad.api import serialize as S
+
 from launchpad.config import get_settings
 from launchpad.db import Event, InboxItem, Job, Outreach, Pack, QueueItem, Reminder, get_db
 from launchpad.security.urls import safe_http_url
@@ -96,6 +98,15 @@ def list_jobs(lane: str | None = None, status: str | None = None, q: str | None 
     return {"total": total, "jobs": [S.job(j) for j in rows]}
 
 
+@router.get("/jobs/counts")
+def job_counts(db: Session = Depends(get_db)):
+    """How many jobs sit in each tab of All jobs."""
+    groups = {"ready": ("ready", "queued", "pack"), "waiting": ("to_hydrate", "to_score", "scoring"),
+              "applied": ("applied",), "filtered": ("filtered",), "skipped": ("skipped", "expired")}
+    rows = dict(db.execute(select(Job.status, func.count()).group_by(Job.status)).all())
+    return {k: sum(rows.get(x, 0) for x in v) for k, v in groups.items()}
+
+
 @router.get("/jobs/{job_id}")
 def get_job(job_id: int, db: Session = Depends(get_db)):
     job = db.get(Job, job_id)
@@ -126,12 +137,47 @@ def set_job_status(job_id: int, body: dict, db: Session = Depends(get_db)):
 
 @router.post("/search")
 async def trigger_search():
-    from launchpad.pipeline.run import search_status
+    from launchpad.pipeline.run import _reset_status, search_status
     from launchpad.scheduler import search_cycle
     if search_status()["running"]:
-        return {"started": False, "detail": "already running"}
-    spawn(search_cycle())
-    return {"started": True}
+        return {"started": False, "detail": "already running", "status": search_status()}
+    _reset_status()                       # the website shows progress straight away
+    spawn(search_cycle(manual=True))
+    return {"started": True, "status": search_status()}
+
+
+@router.post("/jobs/score-now")
+async def score_now(db: Session = Depends(get_db)):
+    """Score waiting jobs now instead of waiting for the overnight batch."""
+    from launchpad.db import kv_set
+    from launchpad.pipeline.score import score_pending
+    n = 0
+    for j in db.scalars(select(Job).where(Job.status == "scoring")):
+        j.status, j.batch_id = "to_score", None
+        n += 1
+    kv_set(db, "score_batches", {})
+    db.commit()
+    waiting = db.scalar(select(func.count()).select_from(Job).where(Job.status == "to_score")) or 0
+    if not waiting:
+        return {"started": False, "waiting": 0}
+    if not get_settings().anthropic_api_key:
+        raise HTTPException(409, "Add your Anthropic API key on the Set up page first. Scoring uses it.")
+
+    async def go():
+        from launchpad.db import SessionLocal
+        d = SessionLocal()
+        try:
+            await asyncio.to_thread(score_pending, d, 400, False)
+        finally:
+            d.close()
+    spawn(go())
+    return {"started": True, "waiting": waiting}
+
+
+@router.post("/jobs/recheck")
+def recheck(db: Session = Depends(get_db)):
+    from launchpad.pipeline.run import recheck_filtered
+    return {"back": recheck_filtered(db)}
 
 
 @router.get("/search/status")
@@ -202,6 +248,14 @@ def add_manual(body: dict, db: Session = Depends(get_db)):
     return S.job(j)
 
 
+def _linkedin_signed_in() -> bool:
+    from launchpad.browser import signins
+    try:
+        return next(x["signed_in"] for x in signins.status()["sites"] if x["key"] == "linkedin")
+    except Exception:  # noqa: BLE001
+        return False
+
+
 @router.get("/checklist")
 def checklist(db: Session = Depends(get_db)):
     """First-run setup, in order. Done items tick themselves; a few you tick."""
@@ -223,7 +277,7 @@ def checklist(db: Session = Depends(get_db)):
         {"key": "phone", "label": "Get alerts on your phone (ntfy)", "href": "/settings?tab=connections",
          "done": bool(s.ntfy_url)},
         {"key": "signins", "label": "Sign in once to LinkedIn, Seek, Reddit and X in the LaunchPAD browser",
-         "href": "/social", "done": bool(ticks.get("signins")), "manual": True},
+         "href": "/settings?tab=connections", "done": bool(ticks.get("signins")) or _linkedin_signed_in(), "manual": True},
         {"key": "security", "label": "Turn on sign-in and two-factor", "href": "/settings?tab=security",
          "done": A.enabled(db) and bool((A.state(db).get("totp") or {}).get("enabled"))},
         {"key": "search", "label": "Run the first search", "href": "/", "done": searched > 0},

@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import SaveBar from "@/components/SaveBar";
+import { SearchProgress } from "@/components/Search";
+import { SignInList } from "@/components/SignIns";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -34,6 +36,7 @@ function Kickoff({ beforeStart, ready }: { beforeStart: () => Promise<unknown>; 
     onError: (e: Error) => toast.error(e.message) });
   const steps = k?.steps;
   return (
+    <>
     <section className="rounded-lg bg-ink p-6 text-white">
       <div className="flex flex-wrap items-start justify-between gap-5">
         <div className="max-w-md">
@@ -70,6 +73,8 @@ function Kickoff({ beforeStart, ready }: { beforeStart: () => Promise<unknown>; 
         </ol>
       )}
     </section>
+    {k?.running && <SearchProgress className="mt-4" />}
+    </>
   );
 }
 
@@ -625,15 +630,12 @@ function SecurityTab() {
 }
 
 // ── Connections ─────────────────────────────────────────────────────────────
-const SIGN_INS = [["LinkedIn", "https://www.linkedin.com/login"], ["Seek", "https://www.seek.com.au/oauth/login"],
-  ["Indeed", "https://secure.indeed.com/auth"], ["Reddit", "https://old.reddit.com/login"], ["Glassdoor", "https://www.glassdoor.com.au/profile/login_input.htm"]];
 
 function ConnectionsTab() {
   const qc = useQueryClient();
   const { data: s } = useQuery({ queryKey: ["status"], queryFn: () => api.get<any>("/settings/status"), refetchInterval: 10_000 });
   const gmail = useMutation({ mutationFn: () => api.post<{ url: string }>("/settings/gmail/connect"),
     onSuccess: (r) => { window.open(r.url, "_blank", "noopener"); toast("Finish signing in in the new tab"); }, onError: (e: Error) => toast.error(e.message) });
-  const login = useMutation({ mutationFn: (url: string) => api.post<any>("/settings/login", { url }), onSuccess: (r) => toast(r.detail), onError: (e: Error) => toast.error(e.message) });
   const alert = useMutation({ mutationFn: () => api.post<any>("/settings/test-alert"), onSuccess: (r) => toast(r.sent ? "Sent. Check your phone." : "Set NTFY_URL in .env first") });
   const mode = useMutation({ mutationFn: (m: string) => api.put("/settings/runner-mode", { mode: m }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["status"] }); qc.invalidateQueries({ queryKey: ["today"] }); } });
@@ -669,9 +671,8 @@ function ConnectionsTab() {
             <span className="flex-1 text-muted">{s.browser.profile_exists ? "LaunchPAD Chrome profile ready" : "Created the first time you sign in below"}{s.browser.stagehand_installed ? ", smart browsing on" : ""}</span></li>
         </ul>
       </Section>
-      <Section title="Sign in once" note="Opens the LaunchPAD Chrome window on your Mac. Sign in, then close the window. LaunchPAD never sees your password.">
-        <div className="flex flex-wrap gap-2">{SIGN_INS.map(([n, u]) => (
-          <button key={n} className="btn-quiet" onClick={() => login.mutate(u)} disabled={login.isPending}>{n}</button>))}</div>
+      <Section title="Sign in once" note="Opens the LaunchPAD Chrome window on your Mac. Sign in there; LaunchPAD notices and closes the window for you. It never sees your password.">
+        <SignInList />
       </Section>
     </div>
   );

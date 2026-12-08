@@ -3,16 +3,13 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { RefreshCw, Search } from "lucide-react";
+import { SignInControl } from "@/components/SignIns";
 import { ApproveAll, DraftCard, SentCard, SITE } from "@/components/Outreach";
 import { Empty, Loading, PageHead, Tabs, Toggle } from "@/components/ui";
 import { api, type Outreach, type SiteStats } from "@/lib/api";
 import { usePrefs } from "@/lib/hooks";
 
 const SITES = ["linkedin", "reddit", "x", "glassdoor"] as const;
-const LOGIN: Record<string, string> = {
-  linkedin: "https://www.linkedin.com/login", reddit: "https://www.reddit.com/login", x: "https://x.com/login",
-  glassdoor: "https://www.glassdoor.com.au/profile/login_input.htm",
-};
 type Tab = "approve" | "replies" | "posted" | "write";
 
 function SiteCard({ k, s, prefs }: { k: (typeof SITES)[number]; s?: SiteStats; prefs: any }) {
@@ -26,10 +23,6 @@ function SiteCard({ k, s, prefs }: { k: (typeof SITES)[number]; s?: SiteStats; p
     mutationFn: () => api.post(`/social/scan/${k}`),
     onSuccess: () => { toast(`Looking for hiring posts on ${SITE[k]}. Drafts appear in To approve.`); setTimeout(() => qc.invalidateQueries({ queryKey: ["outreach"] }), 20000); },
     onError: (e: Error) => toast.error(e.message),
-  });
-  const login = useMutation({
-    mutationFn: () => api.post<{ detail: string }>("/settings/login", { url: LOGIN[k] }),
-    onSuccess: (r) => toast(r.detail, { duration: 6000 }), onError: (e: Error) => toast.error(e.message),
   });
   const on = !!social.platforms[k];
   const auto = !!social.autopilot[k];
@@ -51,7 +44,7 @@ function SiteCard({ k, s, prefs }: { k: (typeof SITES)[number]; s?: SiteStats; p
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
         <button className="btn-quiet" onClick={() => scan.mutate()} disabled={!on || scan.isPending}><Search size={14} />Find hiring posts</button>
-        <button className="btn-quiet" onClick={() => login.mutate()}>Sign in</button>
+        <SignInControl site={k} compact />
       </div>
     </div>
   );

@@ -128,9 +128,24 @@ def detect_job_type(title: str, hint: str = "", description: str = "") -> str:
 
 # ── category / lane ──────────────────────────────────────────────────────────
 
+def _stem(word: str) -> str:
+    """Fold simple English endings so 'pickers' meets 'picker' and 'packing' meets 'packer'."""
+    for suf, rep in (("ies", "y"), ("ing", ""), ("ers", ""), ("er", ""), ("es", ""), ("s", "")):
+        if len(word) > len(suf) + 2 and word.endswith(suf):
+            return word[: -len(suf)] + rep
+    return word
+
+
 def _has_phrase(text: str, phrase: str) -> bool:
+    """Whole-word phrase match, forgiving plurals and -er/-ing forms (picker, pickers, picking)."""
     p = norm_text(phrase)
-    return bool(p) and re.search(rf"(?<![a-z0-9]){re.escape(p)}(?![a-z0-9])", text) is not None
+    if not p:
+        return False
+    if re.search(rf"(?<![a-z0-9]){re.escape(p)}(?![a-z0-9])", text):
+        return True
+    pw, tw = [_stem(w) for w in p.split()], [_stem(w) for w in text.split()]
+    n = len(pw)
+    return any(tw[i:i + n] == pw for i in range(len(tw) - n + 1))
 
 
 def classify(title: str, prefs: dict, description: str = "") -> tuple[str, str, bool]:

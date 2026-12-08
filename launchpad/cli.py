@@ -46,7 +46,22 @@ def _db():
 
 
 def _log():
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    fmt = "%(asctime)s %(levelname)s %(name)s: %(message)s"
+    logging.basicConfig(level=logging.INFO, format=fmt)
+    # Also keep a log file (data/logs/launchpad.log, 2 MB x 3), readable by you only, keys blanked out
+    try:
+        import os
+        from logging.handlers import RotatingFileHandler
+        d = get_settings().data_dir / "logs"
+        d.mkdir(parents=True, exist_ok=True)
+        os.chmod(d, 0o700)
+        h = RotatingFileHandler(d / "launchpad.log", maxBytes=2_000_000, backupCount=3, encoding="utf-8")
+        h.setFormatter(logging.Formatter(fmt))
+        h.setLevel(logging.INFO)
+        logging.getLogger().addHandler(h)
+        os.chmod(d / "launchpad.log", 0o600)
+    except OSError:
+        pass
     from launchpad.security.secrets import install_log_redaction
     install_log_redaction()
 

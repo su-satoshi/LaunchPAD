@@ -123,7 +123,10 @@ def put_preferences(body: dict, db: Session = Depends(get_db)):
             and isinstance(x.get("boost", 1), (int, float)) and 1 <= x.get("boost", 1) <= 2 for x in seasons)
         if not ok:
             raise HTTPException(422, "each season needs start and end like 09-15 and a boost from 1 to 2")
-    return save_prefs(db, body)
+    saved = save_prefs(db, body)
+    from launchpad.pipeline.run import recheck_filtered
+    recheck_filtered(db)                          # jobs left out by old rules get another look
+    return saved
 
 
 @router.get("/directories")
@@ -306,15 +309,42 @@ def gmail_connect():
 
 @router.post("/login")
 async def login(body: dict):
-    """Open the LaunchPAD Chrome profile on a site so you can sign in once."""
-    from launchpad.browser.agent import open_for_login, profile_lock
-    url = safe_http_url(body.get("url"))
-    if not url:
-        raise HTTPException(422, "give the site's sign-in URL")
-    if profile_lock.locked():
-        raise HTTPException(409, "The LaunchPAD browser is busy - try again in a minute")
-    spawn(open_for_login(url))
-    return {"started": True, "detail": "A Chrome window opened on your Mac - sign in, then close it."}
+    """Open the LaunchPAD Chrome window on a site's sign-in page (only the sites LaunchPAD knows)."""
+    from launchpad.browser import signins
+    from launchpad.browser.agent import BrowserAgentError
+    site = str(body.get("site") or "").lower()
+    if site not in signins.SITES:
+        raise HTTPException(422, "unknown site")
+    try:
+        return {"started": True, "detail": await signins.open_site(site)}
+    except BrowserAgentError as e:
+        raise HTTPException(409, str(e)) from e
+    except TimeoutError as e:
+        raise HTTPException(504, "Chrome took too long to open. Try again.") from e
+
+
+@router.get("/signins")
+def signins_status():
+    from launchpad.browser import signins
+    return signins.status()
+
+
+@router.post("/signins/{site}/mark")
+def signins_mark(site: str, body: dict):
+    """For sites LaunchPAD can't check itself: you say whether you're signed in."""
+    from launchpad.browser import signins
+    try:
+        signins.mark(site, bool(body.get("signed_in")))
+    except KeyError as e:
+        raise HTTPException(404, "unknown site") from e
+    return signins.status()
+
+
+@router.post("/signins/close")
+async def signins_close():
+    from launchpad.browser import signins
+    await signins.close_window()
+    return {"closed": True}
 
 
 @router.put("/lanes")
